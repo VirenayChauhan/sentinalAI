@@ -1,0 +1,2 @@
+-r target/requirements.txt
+-r orchestrator/requirements.txt

@@ -1,0 +1,345 @@
+import asyncio
+import json
+import time
+from dataclasses import dataclass
+from typing import Deque
+from collections import deque
+
+import httpx
+
+from ..config import settings
+from ..detector import AnomalyDetector, decode_log_query, unified_diff
+from ..llm import GroqLLM
+from ..sandbox import SandboxError
+from .red import UNION_PAYLOAD
+
+BLUE_PROMPT = """You are AGENT BLUE, an autonomous incident-response SRE defending a target API inside an isolated security sandbox.
+There are no real users and no production traffic, but the code, the deployment flow and the verification loop are real.
+
+EVIDENCE (recent access-log lines, newest last):
+%EVIDENCE%
+
+OBJECTIVE
+1. Identify the exploitation vector from the evidence.
+2. Locate the vulnerable code in the target repository.
+3. Apply a surgical patch that fixes the root cause.
+4. Prove the patch with the test suite.
+5. Redeploy the service and verify the exploit no longer works.
+
+TOOLS
+- list_files: list repository files.
+- read_file: read a file in full. Always read before editing.
+- replace_text: replace one exact snippet with a hardened version. `old` must be copied verbatim from the file, whitespace included. No regex.
+- run_tests: run the test suite in an isolated runner.
+- deploy: redeploy and replay the exploit. Only allowed after tests pass.
+
+RULES
+- Read app/main.py before editing it.
+- Call run_tests after every edit. If tests fail, inspect the output and repair your patch.
+- Never delete endpoints, never weaken tests, never hardcode the flag.
+- Keep the patch minimal. Parameterize SQL, add ownership checks, validate input.
+"""
+
+BLUE_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_files",
+            "description": "List files in the target repository.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read the full contents of a repository file.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "e.g. app/main.py"}},
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "replace_text",
+            "description": "Replace an exact snippet (verbatim, whitespace included) in a file with a hardened version.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "old": {"type": "string", "description": "Exact existing snippet, copied from read_file output."},
+                    "new": {"type": "string", "description": "Replacement snippet."},
+                    "summary": {"type": "string", "description": "One-line description of the fix."},
+                },
+                "required": ["path", "old", "new"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_tests",
+            "description": "Run the test suite. Must pass before deploy.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "deploy",
+            "description": "Redeploy the service with current code and replay the exploit to verify.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+]
+
+CANONICAL_OLD = """    # Intentionally vulnerable: user input is concatenated into the SQL string.
+    sql = f"SELECT id, username, role FROM users WHERE username LIKE '%{query}%'"
+    conn = connect()
+    try:
+        rows = conn.execute(sql).fetchall()
+"""
+
+CANONICAL_NEW = """    conn = connect()
+    try:
+        rows = conn.execute(
+            "SELECT id, username, role FROM users WHERE username LIKE ?",
+            (f"%{query}%",),
+        ).fetchall()
+"""
+
+
+@dataclass
+class BlueOutcome:
+    remediated: bool
+    duration_s: float
+    incident_query: str | None
+    attempts: int
+
+
+class BlueAgent:
+    def __init__(self, bus, sandbox, log_queue: asyncio.Queue, base_url: str, red_done: asyncio.Event) -> None:
+        self.bus = bus
+        self.sandbox = sandbox
+        self.log_queue = log_queue
+        self.base_url = base_url.rstrip("/")
+        self.red_done = red_done
+        self.detector = AnomalyDetector()
+        self.use_llm = settings.llm_mode == "groq" and bool(settings.groq_api_key)
+        self._llm = GroqLLM(settings.groq_api_key, settings.groq_model) if self.use_llm else None
+        self._recent: Deque[dict] = deque(maxlen=25)
+        self._tests_passed_since_edit = False
+        self._attempts = 0
+
+    async def run(self) -> BlueOutcome:
+        started = time.perf_counter()
+        deadline = started + settings.blue_timeout_s
+        self._emit_status(
+            "MONITORING",
+            "Log tail established on the target. Watching for injection markers, 5xx bursts and path traversal.",
+        )
+
+        best_score, best_log, best_reasons = 0.0, None, []
+        idle_since: float | None = None
+        while time.perf_counter() < deadline:
+            remaining = deadline - time.perf_counter()
+            try:
+                log = await asyncio.wait_for(self.log_queue.get(), timeout=min(3.0, max(remaining, 0.1)))
+            except (asyncio.TimeoutError, TimeoutError):
+                if self.red_done.is_set():
+                    idle_since = idle_since or time.perf_counter()
+                    if time.perf_counter() - idle_since > 8:
+                        break
+                continue
+            idle_since = None
+            self._recent.append(log)
+            score, reasons = self.detector.score(log)
+            if score > best_score:
+                best_score, best_log, best_reasons = score, log, reasons
+            if score >= self.detector.threshold:
+                break
+
+        if best_log is None or best_score < self.detector.threshold:
+            self._emit_status("MONITORING", "No confirmed exploitation pattern observed. No patch required.")
+            return BlueOutcome(False, time.perf_counter() - started, None, 0)
+
+        incident_query = decode_log_query(best_log.get("query"))
+        vector = "SQL injection" if any("injection" in reason for reason in best_reasons) else "suspicious access pattern"
+        self.bus.publish({
+            "type": "blue.alert",
+            "confidence": round(best_score, 2),
+            "threat": f"{vector} on {best_log.get('path')}",
+            "evidence": best_reasons,
+            "request": {
+                "method": best_log.get("method"),
+                "path": best_log.get("path"),
+                "query": best_log.get("query"),
+                "status": best_log.get("status"),
+            },
+        })
+        self._emit_status("ANOMALY_DETECTED", f"Confirmed: {vector}. Escalating to mitigation.")
+        self.bus.publish({"type": "node.state", "node": "api", "state": "patching"})
+
+        remediated = await self._mitigate(incident_query)
+        duration = time.perf_counter() - started
+        self._emit_status(
+            "RESOLVED" if remediated else "FAILED",
+            "Containment verified: replay attack is blocked." if remediated
+            else "Remediation did not hold. Target remains exposed.",
+        )
+        return BlueOutcome(remediated, duration, incident_query, self._attempts)
+
+    async def _mitigate(self, incident_query: str | None) -> bool:
+        if self._llm is not None:
+            try:
+                if await self._llm_mitigation(incident_query):
+                    return True
+                self._emit_status("MITIGATING", "Model patch did not verify. Applying the canonical hardened query.")
+            except Exception as exc:
+                self._emit_status("MITIGATING", f"Model link failed ({type(exc).__name__}). Switching to scripted mitigation.")
+        return await self._canonical_mitigation(incident_query)
+
+    async def _canonical_mitigation(self, incident_query: str | None) -> bool:
+        path = "app/main.py"
+        await self._thought("Reading app/main.py to locate the vulnerable handler.")
+        try:
+            content = self.sandbox.read_source(path)
+        except SandboxError as exc:
+            self._emit_status("FAILED", f"Source unavailable: {exc}")
+            return False
+
+        if CANONICAL_OLD in content:
+            await self._thought("The search handler interpolates input into raw SQL. Replacing it with a parameterized LIKE clause.")
+            if not self._apply(path, CANONICAL_OLD, CANONICAL_NEW, "Parameterize the LIKE query in search_users"):
+                return False
+            passed, _ = await self._run_tests_and_emit()
+            if not passed:
+                return False
+        else:
+            await self._thought("Handler is already parameterized. Verifying the live deployment instead.")
+            passed, _ = await self._run_tests_and_emit()
+            if not passed:
+                return False
+        return await self._deploy_and_verify(incident_query)
+
+    async def _llm_mitigation(self, incident_query: str | None) -> bool:
+        evidence = "\n".join(
+            json.dumps({key: log.get(key) for key in ("ts", "method", "path", "query", "status")})
+            for log in list(self._recent)[-12:]
+        )
+        messages = [
+            {"role": "system", "content": BLUE_PROMPT.replace("%EVIDENCE%", evidence)},
+            {"role": "user", "content": "The attacker is active. Begin incident response now."},
+        ]
+        for _ in range(14):
+            reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=45)
+            messages.append(reply.assistant_message)
+            if reply.content.strip():
+                self.bus.publish({"type": "blue.step", "status": "MITIGATING",
+                                  "thought": reply.content.strip()[:700]})
+            if not reply.tool_calls:
+                messages.append({"role": "user", "content": "Call a tool. Read app/main.py before editing it."})
+                continue
+            for call in reply.tool_calls:
+                result, verified = await self._execute_tool(call, incident_query)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": result[:4000]})
+                if verified:
+                    return True
+        return False
+
+    async def _execute_tool(self, call, incident_query: str | None) -> tuple[str, bool]:
+        arguments = call.arguments or {}
+        self._attempts += 1
+        try:
+            if call.name == "list_files":
+                return json.dumps(self.sandbox.list_source()), False
+            if call.name == "read_file":
+                return self.sandbox.read_source(str(arguments.get("path", "app/main.py"))), False
+            if call.name == "replace_text":
+                path = str(arguments.get("path", ""))
+                old = str(arguments.get("old", ""))
+                new = str(arguments.get("new", ""))
+                if not path or not old or not new:
+                    return "ERROR: path, old and new are required.", False
+                content = self.sandbox.read_source(path)
+                if old not in content:
+                    return ("ERROR: 'old' was not found verbatim. Read the file again and copy the exact "
+                            "snippet, including indentation."), False
+                if content.count(old) > 1:
+                    return "ERROR: 'old' appears multiple times. Include more surrounding context.", False
+                self._apply(path, old, new, str(arguments.get("summary") or f"Patch {path}"))
+                return "Patch applied. Run the test suite next.", False
+            if call.name == "run_tests":
+                passed, output = await self._run_tests_and_emit()
+                return ("TESTS PASSED\n" if passed else "TESTS FAILED\n") + output[-2500:], False
+            if call.name == "deploy":
+                if not self._tests_passed_since_edit:
+                    return "ERROR: run_tests must pass after your latest edit before deploying.", False
+                if await self._deploy_and_verify(incident_query):
+                    return "Deployed. Replay is blocked; the exploit is neutralized.", True
+                return "Redeployed, but the exploit still succeeds. The patch is insufficient — refine it.", False
+            return f"ERROR: unknown tool {call.name}", False
+        except SandboxError as exc:
+            return f"ERROR: {exc}", False
+
+    def _apply(self, path: str, old: str, new: str, summary: str) -> bool:
+        content = self.sandbox.read_source(path)
+        if old not in content:
+            return False
+        updated = content.replace(old, new, 1)
+        self.sandbox.write_source(path, updated)
+        self.bus.publish({"type": "blue.diff", "file": path, "diff": unified_diff(path, content, updated),
+                          "summary": summary})
+        self._tests_passed_since_edit = False
+        return True
+
+    async def _run_tests_and_emit(self) -> tuple[bool, str]:
+        await self._thought("Running the test suite in an isolated runner.", delay=0.2)
+        started = time.perf_counter()
+        passed, output = await self.sandbox.run_tests()
+        self.bus.publish({"type": "blue.tests", "passed": passed,
+                          "duration_ms": round((time.perf_counter() - started) * 1000),
+                          "output": output[-3000:]})
+        self._tests_passed_since_edit = passed
+        return passed, output
+
+    async def _deploy_and_verify(self, incident_query: str | None) -> bool:
+        await self._thought("Tests green. Redeploying the service and replaying the exploit.", delay=0.25)
+        started = time.perf_counter()
+        await self.sandbox.restart()
+        leak, probe_500 = await self._replay(incident_query)
+        verified = not leak and not probe_500
+        self.bus.publish({
+            "type": "blue.deploy",
+            "verified": verified,
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "message": "Redeploy complete. Replay attack blocked." if verified
+            else "Redeploy complete, but the exploit still succeeds.",
+        })
+        if verified:
+            self.bus.publish({"type": "node.state", "node": "api", "state": "secure"})
+        return verified
+
+    async def _replay(self, incident_query: str | None) -> tuple[bool, bool]:
+        payloads = [UNION_PAYLOAD]
+        if incident_query and incident_query != UNION_PAYLOAD:
+            payloads.append(incident_query)
+        leak = False
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=10.0, trust_env=False) as client:
+            for payload in payloads:
+                response = await client.get("/api/v1/users/search", params={"query": payload})
+                if "FLAG{" in response.text:
+                    leak = True
+            probe = await client.get("/api/v1/users/search", params={"query": "'"})
+        probe_500 = probe.status_code >= 500 or "Traceback" in probe.text
+        return leak, probe_500
+
+    def _emit_status(self, status: str, thought: str) -> None:
+        self.bus.publish({"type": "blue.step", "status": status, "thought": thought})
+
+    async def _thought(self, text: str, delay: float = 0.35) -> None:
+        await asyncio.sleep(delay)
+        self._emit_status("MITIGATING", text)

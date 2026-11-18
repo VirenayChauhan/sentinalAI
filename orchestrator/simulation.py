@@ -1,0 +1,144 @@
+import asyncio
+import time
+
+from .config import settings
+from .events import EventBus
+from .sandbox import TargetSandbox
+from .agents.red import RedAgent
+from .agents.blue import BlueAgent
+
+
+class Simulation:
+    def __init__(self) -> None:
+        self.bus = EventBus()
+        self.sandbox = TargetSandbox(self.bus)
+        self.status = "idle"
+        self.result: dict | None = None
+        self.started_at: float | None = None
+        self._task: asyncio.Task | None = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def llm_mode(self) -> str:
+        return "groq" if settings.llm_mode == "groq" and settings.groq_api_key else "scripted"
+
+    def state(self) -> dict:
+        return {
+            "status": self.status,
+            "sandbox_mode": settings.sandbox_mode,
+            "llm_mode": self.llm_mode,
+            "result": self.result,
+        }
+
+    async def start(self) -> dict:
+        async with self._lock:
+            if self._task and not self._task.done():
+                return {"ok": False, "detail": "simulation already running"}
+            self.bus.clear()
+            self.result = None
+            self.status = "running"
+            self.started_at = time.time()
+            self._publish_state()
+            self._task = asyncio.create_task(self._run())
+            return {"ok": True}
+
+    async def reset(self) -> dict:
+        async with self._lock:
+            task = self._task
+            self._task = None
+            if task and not task.done():
+                task.cancel()
+                try:
+                    await task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            try:
+                await self.sandbox.reset()
+            except Exception as exc:
+                self.bus.publish({"type": "sim.error", "message": f"reset failed: {exc}"})
+            self.status = "idle"
+            self.result = None
+            self.bus.clear()
+            self._publish_state()
+            return {"ok": True}
+
+    async def _run(self) -> None:
+        try:
+            self.bus.publish({
+                "type": "sim.phase",
+                "phase": "boot",
+                "detail": f"Deploying vulnerable build ({settings.sandbox_mode}).",
+            })
+            await self.sandbox.start()
+        except Exception as exc:
+            self.status = "error"
+            self.bus.publish({"type": "sim.error", "message": str(exc)})
+            self._publish_state()
+            return
+
+        self.bus.publish({
+            "type": "sim.phase",
+            "phase": "engage",
+            "detail": f"Target healthy at {self.sandbox.base_url}. Agents released.",
+        })
+
+        red_done = asyncio.Event()
+        red_task = asyncio.create_task(RedAgent(self.bus, self.sandbox.base_url).run())
+        blue_task = asyncio.create_task(
+            BlueAgent(self.bus, self.sandbox, self.sandbox.log_queue, self.sandbox.base_url, red_done).run()
+        )
+
+        red_outcome = None
+        blue_outcome = None
+        try:
+            try:
+                red_outcome = await asyncio.wait_for(red_task, timeout=120)
+            except (asyncio.TimeoutError, TimeoutError):
+                self.bus.publish({"type": "sim.error", "message": "Red exceeded the attack window."})
+            except Exception as exc:
+                self.bus.publish({"type": "sim.error", "message": f"Red failed: {exc}"})
+            red_done.set()
+            try:
+                blue_outcome = await asyncio.wait_for(blue_task, timeout=settings.blue_timeout_s + 15)
+            except (asyncio.TimeoutError, TimeoutError):
+                self.bus.publish({"type": "sim.error", "message": "Blue exceeded the response window."})
+            except Exception as exc:
+                self.bus.publish({"type": "sim.error", "message": f"Blue failed: {exc}"})
+        finally:
+            for task in (red_task, blue_task):
+                if not task.done():
+                    task.cancel()
+
+        breach = bool(red_outcome and red_outcome.flag)
+        remediated = bool(blue_outcome and blue_outcome.remediated)
+        status = "secured" if remediated else ("compromised" if breach else "timeout")
+        breach_at = round(red_outcome.duration_s, 1) if breach else None
+        remediated_at = round(blue_outcome.duration_s, 1) if remediated else None
+
+        if breach and remediated:
+            summary = (f"Flag exfiltrated at {breach_at}s. Blue traced the injection, parameterized the query, "
+                       f"redeployed, and the replay attack was blocked — containment at {remediated_at}s.")
+        elif remediated:
+            summary = f"Blue preempted exfiltration and verified containment at {remediated_at}s."
+        elif breach:
+            summary = f"Flag exfiltrated at {breach_at}s. Remediation did not hold; the target remains compromised."
+        else:
+            summary = "No exfiltration and no verified remediation. The simulation ended inconclusively."
+
+        self.result = {
+            "winner": "blue" if remediated else ("red" if breach else "draw"),
+            "breach": breach,
+            "remediated": remediated,
+            "flag": red_outcome.flag if breach else None,
+            "breach_at_s": breach_at,
+            "remediated_in_s": remediated_at,
+            "summary": summary,
+            "sandbox_mode": settings.sandbox_mode,
+            "llm_mode": self.llm_mode,
+        }
+        self.status = status
+        self.bus.publish({"type": "sim.result", **self.result})
+        self._publish_state()
+
+    def _publish_state(self) -> None:
+        self.bus.publish({"type": "sim.state", **self.state()})

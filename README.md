@@ -1,2 +1,129 @@
-# sentinalAI
-sentinalAI
+# SentinelArena
+
+An isolated cyber range where two autonomous AI agents fight over a deliberately vulnerable API.
+
+**Agent Red** performs reconnaissance, finds the SQL injection, and exfiltrates a secret flag.
+**Agent Blue** tails the access log, detects the injection, patches the source, runs the test suite, redeploys the service, and replays the exploit to prove containment.
+
+Everything runs locally. The target is a mock service; nothing external is touched.
+
+```
+                 ┌──────────────────────────────────────┐
+                 │      War Room Dashboard (Next.js)    │
+                 │  red terminal · attack graph · patch │
+                 └───────────────────▲──────────────────┘
+                                     │ WebSocket events
+┌────────────────────────────────────┴─────────────────────────────────────┐
+│                          Orchestrator (FastAPI)                          │
+│                                                                          │
+│   ┌────────────┐    HTTP exploit traffic     ┌────────────────────┐      │
+│   │ Agent Red  │ ──────────────────────────▶ │   Target API       │      │
+│   │ LLM loop   │                             │   FastAPI + SQLite │      │
+│   └────────────┘                             └──────────┬─────────┘      │
+│                                                         │ JSON access    │
+│   ┌────────────┐    patch · test · redeploy  ┌──────────▼─────────┐      │
+│   │ Agent Blue │ ──────────────────────────▶ │  Log tail + rules  │      │
+│   │ LLM loop   │ ◀────────────────────────── │  anomaly detector  │      │
+│   └────────────┘      anomaly evidence       └────────────────────┘      │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+## What is real and what is mocked
+
+Real: the SQL injection, the patch applied to a real source file, the `pytest` run, the service restart, and the post-patch replay that must come back clean. Blue's "deploy" is a fast container restart, not zero-downtime rolling deployment — the dashboard says *redeploy*, not *hot-patch*.
+
+Mocked: the target application and its data. The flag is a fixed seed value (`FLAG{...}`).
+
+## Stack
+
+| Layer | Tech |
+|---|---|
+| Dashboard | Next.js 14 (App Router), Tailwind, React Flow, lucide-react |
+| Orchestrator | Python 3.12+, FastAPI, WebSockets, httpx |
+| Agents | Groq (llama-3.3-70b) tool-calling, with a deterministic scripted fallback |
+| Isolation | Docker Engine API (or local subprocess mode for machines without Docker) |
+| Target | FastAPI, SQLite, pytest |
+
+## Quickstart
+
+Prerequisites: Python 3.11+ (this repo was developed on 3.14), Node 18+, and optionally Docker Desktop.
+
+```bash
+# 1. Python environment (uv is optional but fast)
+uv venv .venv
+uv pip install --python .venv/Scripts/python.exe -r requirements-dev.txt
+#   on macOS/Linux: uv pip install --python .venv/bin/python -r requirements-dev.txt
+
+# 2. Configuration
+cp .env.example .env       # then edit .env
+
+# 3. Orchestrator (terminal 1)
+.venv/Scripts/python.exe -m uvicorn orchestrator.main:app --host 127.0.0.1 --port 8000
+
+# 4. Dashboard (terminal 2)
+cd dashboard && npm install && npm run dev     # http://localhost:3001
+```
+
+Open http://localhost:3001 and press **Start simulation**.
+
+### Configuration
+
+| Variable | Values | Notes |
+|---|---|---|
+| `SANDBOX_MODE` | `docker` \| `local` | `local` runs the target as a subprocess; no Docker needed |
+| `LLM_MODE` | `groq` \| `mock` | Falls back to scripted agents when `GROQ_API_KEY` is empty |
+| `GROQ_API_KEY` | string | Free key from https://console.groq.com |
+| `GROQ_MODEL` | model id | default `llama-3.3-70b-versatile` |
+| `TARGET_PORT` | int | target binds here (default 8001) |
+
+Without a Groq key the simulation still runs end-to-end using rehearsed agent traces — useful for a demos and CI. With a key, both agents reason live and emit their own tool calls.
+
+## How a run works
+
+1. The sandbox restores the pristine vulnerable source and starts the target.
+2. Agent Red and Agent Blue run concurrently. Blue is already tailing the access log when the first request arrives.
+3. Red probes `/api/v1/users/search`, gets a `500` with a leaked SQLite traceback, then UNION-selects the `flags` table.
+4. The detector fires on the payload pattern (two independent signals: `5xx` plus injection markers). Blue reads `app/main.py`, replaces the string-concatenated query with a parameterized one, runs `pytest` in an isolated runner, and redeploys.
+5. Blue replays the exfiltration and the bare-quote probe against the new build. Containment is only claimed if the flag is gone and the probe no longer 500s.
+6. The result records both sides honestly: breach time and remediation time.
+
+A run that completes in scripted mode looks like:
+
+```
+breach @ 3.7s · remediated @ 7.4s · winner: blue
+```
+
+## Repo layout
+
+```
+target/          vulnerable FastAPI service + tests + Dockerfile
+  baseline/      canonical vulnerable source, restored on every run
+orchestrator/    sandbox, agents, detector, event bus, WebSocket server
+dashboard/       Next.js war room
+scripts/         smoke_sim.py — headless run for CI and prompt tuning
+```
+
+## Headless run
+
+```bash
+SANDBOX_MODE=local LLM_MODE=mock .venv/Scripts/python.exe scripts/smoke_sim.py
+```
+
+## Event stream
+
+`GET /api/simulation/events` and the `/ws` socket emit:
+
+- `sim.state`, `sim.phase`, `sim.result`, `sim.error`
+- `red.step`, `red.thought`, `red.flag`, `red.note`
+- `blue.step`, `blue.alert`, `blue.diff`, `blue.tests`, `blue.deploy`
+- `target.log` (parsed access lines), `node.state` (graph transitions)
+
+New clients receive the full event history on connect, so refreshing mid-run does not lose the story.
+
+## Intentionally vulnerable — read this
+
+`target/` contains real, working vulnerabilities (SQL injection, IDOR, verbose error leakage). It binds to localhost and is meant for isolated research and demonstration only.
+
+- Never expose the target on a public interface.
+- Never point the agents at systems you do not own.
+- Do not reuse target code in anything real.
