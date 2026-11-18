@@ -74,7 +74,7 @@ class TargetSandbox:
             settings.target_image,
             detach=True,
             name=settings.target_container,
-            ports={"8000/tcp": settings.target_port},
+            ports={"8000/tcp": ("127.0.0.1", settings.target_port)},
             volumes={str(TARGET_DIR): {"bind": "/app", "mode": "rw"}},
             environment={"DB_PATH": "/tmp/target.db", "PYTHONUNBUFFERED": "1"},
             tty=True,
@@ -112,9 +112,12 @@ class TargetSandbox:
             self._dispatch_line(line)
 
     def _pump_docker_logs(self) -> None:
+        buffer = ""
         try:
             for chunk in self._container.logs(stream=True, follow=True):
-                for line in chunk.decode("utf-8", errors="replace").splitlines():
+                buffer += chunk.decode("utf-8", errors="replace")
+                while "\n" in buffer:
+                    line, buffer = buffer.split("\n", 1)
                     self._dispatch_line(line)
         except Exception:
             return
@@ -218,17 +221,20 @@ class TargetSandbox:
         return (completed.stdout or "") + (completed.stderr or "")
 
     def _run_tests_docker(self) -> str:
-        output = self._docker.containers.run(
+        container = self._docker.containers.run(
             settings.target_image,
             ["python", "-m", "pytest", "-q"],
             volumes={str(TARGET_DIR): {"bind": "/app", "mode": "rw"}},
             environment={"DB_PATH": "/tmp/target.db"},
             network_mode="none",
-            remove=True,
-            stdout=True,
-            stderr=True,
+            detach=True,
         )
-        return output.decode("utf-8", errors="replace")
+        try:
+            container.wait(timeout=120)
+            output = container.logs(stdout=True, stderr=True)
+        finally:
+            container.remove(force=True)
+        return (output or b"").decode("utf-8", errors="replace")
 
     def list_source(self) -> list[str]:
         files = []
