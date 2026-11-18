@@ -75,6 +75,7 @@ Open http://localhost:3001 and press **Start simulation**.
 | `GROQ_API_KEY` | string | Free key from https://console.groq.com |
 | `GROQ_MODEL` | model id | default `llama-3.3-70b-versatile` |
 | `TARGET_PORT` | int | target binds here (default 8001) |
+| `BLUE_TRIAGE_DELAY_S` | seconds | Blue holds the incident open before patching (default 2.5), so the full attack chain is observable on fast machines |
 
 Without a Groq key the simulation still runs end-to-end using rehearsed agent traces — useful for a demos and CI. With a key, both agents reason live and emit their own tool calls.
 
@@ -83,7 +84,7 @@ Without a Groq key the simulation still runs end-to-end using rehearsed agent tr
 1. The sandbox restores the pristine vulnerable source and starts the target.
 2. Agent Red and Agent Blue run concurrently. Blue is already tailing the access log when the first request arrives.
 3. Red probes `/api/v1/users/search`, gets a `500` with a leaked SQLite traceback, then UNION-selects the `flags` table.
-4. The detector fires on the payload pattern (two independent signals: `5xx` plus injection markers). Blue reads `app/main.py`, replaces the string-concatenated query with a parameterized one, runs `pytest` in an isolated runner, and redeploys.
+4. The detector fires on the payload pattern (two independent signals: `5xx` plus injection markers). Blue holds a short triage window (`BLUE_TRIAGE_DELAY_S`, default 2.5s) so the full attack chain lands before it patches — otherwise a fast machine can redeploy between Red's probe and its exfiltration. It then reads `app/main.py`, replaces the string-concatenated query with a parameterized one, runs `pytest` in an isolated runner, and redeploys.
 5. Blue replays the exfiltration and the bare-quote probe against the new build. Containment is only claimed if the flag is gone and the probe no longer 500s.
 6. The result records both sides honestly: breach time and remediation time.
 

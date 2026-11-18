@@ -83,6 +83,9 @@ class TargetSandbox:
         self._pump_thread.start()
 
     async def _start_local(self) -> None:
+        # A finished run leaves the target process alive; without this the next
+        # spawn loses the port to the old (already patched) instance.
+        await self._stop_local()
         db_dir = TARGET_DIR / "data"
         db_dir.mkdir(exist_ok=True)
         env = {

@@ -180,7 +180,15 @@ class BlueAgent:
                 "status": best_log.get("status"),
             },
         })
-        self._emit_status("ANOMALY_DETECTED", f"Confirmed: {vector}. Escalating to mitigation.")
+        self._emit_status(
+            "ANOMALY_DETECTED",
+            f"Confirmed: {vector}. Triage window open ({settings.blue_triage_delay_s:.1f}s) before patching.",
+        )
+        # Let the full attack chain land before the restart, otherwise fast machines
+        # can patch between Red's probe and its exfiltration step.
+        if settings.blue_triage_delay_s > 0:
+            await asyncio.sleep(settings.blue_triage_delay_s)
+        self._emit_status("MITIGATING", f"Triage complete. Escalating the {vector} to mitigation.")
         self.bus.publish({"type": "node.state", "node": "api", "state": "patching"})
 
         remediated = await self._mitigate(incident_query)
