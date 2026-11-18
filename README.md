@@ -71,7 +71,7 @@ Open http://localhost:3001 and press **Start simulation**.
 | Variable | Values | Notes |
 |---|---|---|
 | `SANDBOX_MODE` | `docker` \| `local` | `local` runs the target as a subprocess; no Docker needed |
-| `LLM_MODE` | `groq` \| `mock` | Falls back to scripted agents when `GROQ_API_KEY` is empty |
+| `LLM_MODE` | `groq` \| `scripted` | Falls back to scripted agents when `GROQ_API_KEY` is empty |
 | `GROQ_API_KEY` | string | Free key from https://console.groq.com |
 | `GROQ_MODEL` | model id | default `llama-3.3-70b-versatile` |
 | `TARGET_PORT` | int | target binds here (default 8001) |
@@ -108,6 +108,44 @@ scripts/         smoke_sim.py — headless run for CI and prompt tuning
 ```bash
 SANDBOX_MODE=local LLM_MODE=mock .venv/Scripts/python.exe scripts/smoke_sim.py
 ```
+
+## Deploy
+
+The dashboard is a static Next.js build, so it belongs on Vercel. The orchestrator does not: it spawns the target process, patches source files, and runs `pytest`, so it needs a long-lived container with a writable filesystem. Render's free tier fits, and the repo ships a blueprint for it.
+
+### 1. Orchestrator on Render (free)
+
+1. Render Dashboard → **New → Blueprint** → select this repo. Render reads `render.yaml`: Docker image built from `orchestrator/Dockerfile` (repo root as context), `SANDBOX_MODE=local`, `LLM_MODE=scripted`, health check on `/api/health`. First build takes ~3 minutes.
+2. Copy the service URL (`https://<service>.onrender.com`). If the name is already taken globally, Render asks you to rename — use the new URL in step 2 of the dashboard section.
+3. Smoke test the live service:
+   ```bash
+   curl https://<service>.onrender.com/api/health
+   curl -X POST https://<service>.onrender.com/api/simulation/start
+   curl https://<service>.onrender.com/api/simulation/events?limit=400
+   ```
+
+Free instances sleep after 15 minutes of inactivity; the first request (including the dashboard's WebSocket) wakes them, which takes ~30–60 seconds. The free tier is 0.1 CPU / 512 MB, so a full run takes ~30–60 s instead of ~15 s. The docker daemon is not available there — `local` mode runs the target as a child process bound to `127.0.0.1` inside the container, so the vulnerable service is never exposed.
+
+Optional: add `GROQ_API_KEY` in Render → Environment to run live LLM agents. Expect slower, less deterministic runs and Groq rate limits.
+
+The demo endpoints are intentionally unauthenticated. Only one simulation runs at a time, and every start restores the pristine vulnerable source.
+
+### 2. Dashboard on Vercel
+
+1. Vercel → **Add New → Project** → import this repo.
+2. **Root Directory: `dashboard`**. The Next.js preset is detected automatically.
+3. Environment variables (Production and Preview):
+   ```
+   NEXT_PUBLIC_API_URL=https://<service>.onrender.com
+   NEXT_PUBLIC_WS_URL=wss://<service>.onrender.com/ws
+   ```
+4. Deploy.
+
+`NEXT_PUBLIC_*` values are inlined at build time — redeploy after changing them. Without them the dashboard falls back to `localhost:8000` and shows `link:offline` plus the wake-up notice. The Start button stays disabled until the WebSocket connects, so a cold Render instance cannot start a run in the void.
+
+### Why not everything on Vercel
+
+Vercel Functions are request-scoped: no Docker daemon, no durable multi-process state, and each WebSocket connection is pinned to one invocation. The simulation needs the target process, patched files, `pytest`, and a shared event history to outlive a single request, which is why the orchestrator lives on Render while only the dashboard sits on Vercel.
 
 ## Event stream
 

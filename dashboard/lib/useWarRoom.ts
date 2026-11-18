@@ -8,6 +8,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export function useWarRoom() {
   const [connected, setConnected] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
   const [state, setState] = useState<SimState>({
     status: "idle",
     sandbox_mode: "—",
@@ -75,9 +76,10 @@ export function useWarRoom() {
 
   const post = useCallback(async (path: string) => {
     try {
-      await fetch(`${API_URL}${path}`, { method: "POST" });
+      const response = await fetch(`${API_URL}${path}`, { method: "POST" });
+      return response.ok;
     } catch {
-      /* orchestrator offline */
+      return false;
     }
   }, []);
 
@@ -85,15 +87,24 @@ export function useWarRoom() {
     seen.current.clear();
     setEvents([]);
     setState((prev) => ({ ...prev, status: "running", result: null }));
-    void post("/api/simulation/start");
+    void post("/api/simulation/start").then((ok) => {
+      if (ok) {
+        setHint(null);
+        return;
+      }
+      setState((prev) => (prev.status === "running" ? { ...prev, status: "idle" } : prev));
+      setHint("orchestrator unreachable — a sleeping free instance can take ~1 min to wake. Retry shortly.");
+    });
   }, [post]);
 
   const reset = useCallback(() => {
     seen.current.clear();
     setEvents([]);
     setState((prev) => ({ ...prev, status: "idle", result: null }));
-    void post("/api/simulation/reset");
+    void post("/api/simulation/reset").then((ok) => {
+      if (!ok) setHint("orchestrator unreachable — the sandbox resets on the next start anyway.");
+    });
   }, [post]);
 
-  return { connected, state, events, start, reset };
+  return { connected, hint, state, events, start, reset };
 }

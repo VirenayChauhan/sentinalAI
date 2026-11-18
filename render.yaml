@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sentinel-arena-orchestrator
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./orchestrator/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SANDBOX_MODE
+        value: local
+      - key: LLM_MODE
+        value: scripted
+      - key: TARGET_PORT
+        value: "8001"

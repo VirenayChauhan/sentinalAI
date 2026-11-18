@@ -31,8 +31,9 @@ function Chip({ label, tone = "zinc" }: { label: string; tone?: "zinc" | "emeral
 }
 
 export default function Page() {
-  const { connected, state, events, start, reset } = useWarRoom();
+  const { connected, hint, state, events, start, reset } = useWarRoom();
   const running = state.status === "running";
+  const notice = hint ?? (connected ? null : "orchestrator link offline — a sleeping free instance can take ~1 min to wake.");
 
   const startRef = useRef<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -113,7 +114,8 @@ export default function Page() {
           <Chip label={`t+${(elapsed / 1000).toFixed(1)}s`} />
           <button
             onClick={start}
-            disabled={running}
+            disabled={running || !connected}
+            title={connected ? "Launch the attack-and-defend run" : "Waiting for the orchestrator WebSocket"}
             className="flex items-center gap-1.5 rounded bg-rose-600 px-3 py-1.5 uppercase tracking-[0.15em] text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />
@@ -129,6 +131,12 @@ export default function Page() {
           </button>
         </div>
       </header>
+
+      {notice ? (
+        <div className="border border-amber-500/40 bg-amber-500/5 px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-amber-300">
+          {notice}
+        </div>
+      ) : null}
 
       {state.result ? <ResultBanner result={state.result} /> : null}
 

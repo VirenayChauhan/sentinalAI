@@ -1,0 +1,11 @@
+# Applies to builds using the repo root as context (orchestrator image only).
+# The target image uses target/.dockerignore.
+.git
+.env
+.venv
+dashboard
+scripts
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+target/data
