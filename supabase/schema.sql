@@ -18,6 +18,9 @@ create table if not exists public.runs (
 
 alter table public.runs enable row level security;
 
+-- RLS filters rows; grants let the authenticated role reach the table at all.
+grant select, insert, update on public.runs to authenticated;
+
 drop policy if exists "read own runs" on public.runs;
 create policy "read own runs" on public.runs
   for select using (auth.uid() = user_id);
