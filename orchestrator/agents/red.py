@@ -159,11 +159,7 @@ class RedAgent:
                                                 (reply.content.strip() or reply.reasoning)[:600]
                                                 or "Probing the target.",
                                                 method, endpoint, params, response)
-                        tool_result = json.dumps({
-                            "status": response.status_code,
-                            "content_type": response.headers.get("content-type", ""),
-                            "body": response.text[:1200],
-                        })
+                        tool_result = self._tool_payload(response)
                         if flag_found:
                             exploit_query = self._encode_query(params) or UNION_PAYLOAD
                     elif call.name == "submit_flag":
@@ -187,6 +183,34 @@ class RedAgent:
 
         return RedOutcome(flag=None, steps=self.max_steps, exploit_query=exploit_query,
                           duration_s=time.perf_counter() - started)
+
+    @staticmethod
+    def _tool_payload(response: httpx.Response) -> str:
+        body = response.text
+        content_type = response.headers.get("content-type", "")
+        if "json" in content_type:
+            try:
+                data = response.json()
+            except ValueError:
+                data = None
+            # A full OpenAPI document blows the context budget, and a clipped
+            # one only makes the model think the spec is unreadable.
+            if isinstance(data, dict) and isinstance(data.get("paths"), dict):
+                slim = {}
+                for path, ops in data["paths"].items():
+                    if not isinstance(ops, dict):
+                        continue
+                    slim[path] = {
+                        method: {"params": [p.get("name") for p in spec.get("parameters", [])
+                                            if isinstance(p, dict)]}
+                        for method, spec in ops.items() if isinstance(spec, dict)
+                    }
+                body = json.dumps({"openapi_summary": slim})
+        return json.dumps({
+            "status": response.status_code,
+            "content_type": content_type,
+            "body": body[:1200],
+        })
 
     async def _execute(self, client, method, path, params=None, headers=None, body=None) -> httpx.Response:
         request_headers = {"User-Agent": "sentinel-red/1.0", **(headers or {})}
