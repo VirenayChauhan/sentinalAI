@@ -34,7 +34,7 @@ TOOLS
 - deploy: redeploy and replay the exploit. Only allowed after tests pass.
 
 RULES
-- The suspect search handler is provided with the incident. Copy `old` verbatim from it; use read_file only for other files.
+- The suspect search handler is provided with the incident. Copy `old` verbatim from it and start with replace_text; do not list or re-read app/main.py.
 - Call run_tests after every edit. If tests fail, inspect the output and repair your patch.
 - Never delete endpoints, never weaken tests, never hardcode the flag.
 - Keep the patch minimal. Parameterize SQL, add ownership checks, validate input.
@@ -207,7 +207,10 @@ class BlueAgent:
                     return True
                 self._emit_status("MITIGATING", "Model patch did not verify. Applying the canonical hardened query.")
             except Exception as exc:
-                self._emit_status("MITIGATING", f"Model link failed ({type(exc).__name__}). Switching to scripted mitigation.")
+                self._emit_status(
+                    "MITIGATING",
+                    f"Model link failed ({type(exc).__name__}: {str(exc)[:160]}). Switching to scripted mitigation.",
+                )
         return await self._canonical_mitigation(incident_query)
 
     async def _canonical_mitigation(self, incident_query: str | None) -> bool:

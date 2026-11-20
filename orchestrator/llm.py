@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 # Groq's free tier gives gpt-oss models 8K tokens/minute, so every request is
 # kept small: bounded history, clipped tool output, and retries that respect
 # the server's retry-after instead of surfacing the 429 to the agents.
-NEWEST_TOOL_CHARS = 1600
+NEWEST_TOOL_CHARS = 6000
 OLD_TOOL_CHARS = 300
 ASSISTANT_CHARS = 400
 BODY_WINDOW = 8

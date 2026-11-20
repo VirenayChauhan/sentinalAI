@@ -107,7 +107,8 @@ class RedAgent:
                 except Exception as exc:
                     self.bus.publish({
                         "type": "red.note",
-                        "text": f"LLM link degraded ({type(exc).__name__}). Falling back to the rehearsed exploit chain.",
+                        "text": (f"LLM link degraded ({type(exc).__name__}: {str(exc)[:160]}). "
+                                 "Falling back to the rehearsed exploit chain."),
                     })
             return await self._run_scripted(started)
         finally:
