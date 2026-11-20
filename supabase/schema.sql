@@ -19,7 +19,7 @@ create table if not exists public.runs (
 alter table public.runs enable row level security;
 
 -- RLS filters rows; grants let the authenticated role reach the table at all.
-grant select, insert, update on public.runs to authenticated;
+grant select, insert, update, delete on public.runs to authenticated;
 
 drop policy if exists "read own runs" on public.runs;
 create policy "read own runs" on public.runs
@@ -32,3 +32,7 @@ create policy "insert own runs" on public.runs
 drop policy if exists "update own runs" on public.runs;
 create policy "update own runs" on public.runs
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "delete own runs" on public.runs;
+create policy "delete own runs" on public.runs
+  for delete using (auth.uid() = user_id);

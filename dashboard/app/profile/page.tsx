@@ -1,25 +1,11 @@
-/* eslint-disable @next/next/no-img-element */
-
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, CircleMinus, Database, KeyRound, Play, ShieldCheck, Skull, Trophy } from "lucide-react";
+import { KeyRound, Mail, ShieldCheck } from "lucide-react";
+import ProfileIdentity from "@/components/ProfileIdentity";
+import SavedMatches, { type RunRow } from "@/components/SavedMatches";
 import { supabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-
-type RunRow = {
-  id: string;
-  run_id: string;
-  winner: "red" | "blue" | "draw";
-  breach: boolean;
-  remediated: boolean;
-  breach_at_s: number | null;
-  remediated_in_s: number | null;
-  summary: string;
-  created_at: string;
-  llm_mode: string;
-};
 
 function SetupNotice() {
   return (
@@ -42,41 +28,6 @@ function SetupNotice() {
         Watching matches works without any of this — only saved profiles depend on it.
       </p>
     </div>
-  );
-}
-
-function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <div className="text-zinc-500">{icon}</div>
-      <p className="mt-2 text-2xl font-semibold text-zinc-100">{value}</p>
-      <p className="text-[12px] text-zinc-500">{label}</p>
-    </div>
-  );
-}
-
-function Verdict({ winner }: { winner: RunRow["winner"] }) {
-  if (winner === "blue") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 px-2 py-0.5 text-[11px] text-emerald-300">
-        <ShieldCheck className="h-3 w-3" />
-        Defender
-      </span>
-    );
-  }
-  if (winner === "red") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 px-2 py-0.5 text-[11px] text-rose-300">
-        <Skull className="h-3 w-3" />
-        Attacker
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400">
-      <CircleMinus className="h-3 w-3" />
-      Draw
-    </span>
   );
 }
 
@@ -105,111 +56,59 @@ export default async function ProfilePage() {
     .from("runs")
     .select("id,run_id,winner,breach,remediated,breach_at_s,remediated_in_s,summary,created_at,llm_mode")
     .order("created_at", { ascending: false })
-    .limit(40);
+    .limit(100);
 
   const rows = (runs ?? []) as RunRow[];
-  const blueWins = rows.filter((run) => run.winner === "blue").length;
-  const redWins = rows.filter((run) => run.winner === "red").length;
-  const fixesVerified = rows.filter((run) => run.remediated).length;
 
   const name =
+    (user.user_metadata?.display_name as string | undefined) ??
     (user.user_metadata?.full_name as string | undefined) ??
     (user.user_metadata?.name as string | undefined) ??
     user.email?.split("@")[0] ??
     "Player";
-  const avatar = user.user_metadata?.avatar_url as string | undefined;
+  const avatar = (user.user_metadata?.avatar_url as string | undefined) ?? null;
   const joined = new Date(user.created_at).toLocaleDateString("en", { month: "long", year: "numeric" });
+  const provider = (user.app_metadata?.provider as string | undefined) ?? "google";
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-14 pt-10">
-      <div className="flex flex-wrap items-center gap-4">
-        {avatar ? (
-          <img
-            src={avatar}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="h-16 w-16 rounded-2xl border border-zinc-800 object-cover"
-          />
-        ) : (
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-xl font-semibold text-zinc-300">
-            {name.slice(0, 1).toUpperCase()}
-          </span>
-        )}
-        <div className="min-w-[200px]">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">{name}</h1>
-          <p className="text-sm text-zinc-500">{user.email}</p>
-          <p className="text-[12px] text-zinc-600">Signed in since {joined}</p>
-        </div>
-        <Link
-          href="/arena"
-          className="ml-auto inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-400"
-        >
-          <Play className="h-4 w-4" />
-          Watch a match
-        </Link>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-10">
+      <div className="mb-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500">Account</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-50">Your profile</h1>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard icon={<Trophy className="h-4 w-4" />} label="Matches saved" value={rows.length} />
-        <StatCard icon={<ShieldCheck className="h-4 w-4" />} label="Defender wins" value={blueWins} />
-        <StatCard icon={<Skull className="h-4 w-4" />} label="Attacker wins" value={redWins} />
-        <StatCard icon={<Database className="h-4 w-4" />} label="Fixes verified" value={fixesVerified} />
+      <ProfileIdentity name={name} email={user.email ?? null} avatar={avatar} joined={joined} canEdit />
+
+      <div className="mt-6">
+        <SavedMatches initialRuns={rows} userId={user.id} loadError={Boolean(error)} />
       </div>
 
-      <section className="mt-8">
-        <div className="flex items-end justify-between gap-3">
+      <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+        <h2 className="text-lg font-semibold text-zinc-100">Account details</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <h2 className="text-lg font-semibold text-zinc-100">Your matches</h2>
-            <p className="text-[12.5px] text-zinc-500">Results from matches you watched while signed in.</p>
+            <dt className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+              <Mail className="h-3 w-3" />
+              Email
+            </dt>
+            <dd className="mt-1 truncate text-sm text-zinc-300">{user.email}</dd>
           </div>
-        </div>
-
-        {error ? (
-          <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200/80">
-            Could not load history. If this is a new project, run{" "}
-            <code className="font-mono text-rose-200">supabase/schema.sql</code> first.
+          <div>
+            <dt className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+              <ShieldCheck className="h-3 w-3" />
+              Sign-in method
+            </dt>
+            <dd className="mt-1 text-sm capitalize text-zinc-300">{provider}</dd>
           </div>
-        ) : rows.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-zinc-800 px-6 py-14 text-center">
-            <p className="text-sm text-zinc-400">No saved matches yet.</p>
-            <p className="mt-1 text-[12.5px] text-zinc-600">
-              Start a match while signed in and the result will appear here automatically.
-            </p>
-            <Link
-              href="/arena"
-              className="mt-5 inline-flex items-center gap-1.5 text-sm text-emerald-300 transition hover:text-emerald-200"
-            >
-              Enter the arena
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <div>
+            <dt className="text-[11px] uppercase tracking-wider text-zinc-500">Member since</dt>
+            <dd className="mt-1 text-sm text-zinc-300">{joined}</dd>
           </div>
-        ) : (
-          <ul className="mt-4 space-y-2">
-            {rows.map((run) => (
-              <li key={run.id} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <Verdict winner={run.winner} />
-                  <span className="text-[12px] text-zinc-500">
-                    {new Date(run.created_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}
-                  </span>
-                  <span className="rounded-full border border-zinc-800 px-2 py-0.5 text-[10.5px] uppercase tracking-wider text-zinc-500">
-                    {run.llm_mode === "groq" ? "live ai" : "rehearsed"}
-                  </span>
-                  <span className="ml-auto font-mono text-[10.5px] text-zinc-600">{run.run_id}</span>
-                </div>
-                <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">{run.summary}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                  <span className={`rounded-full border px-2 py-0.5 ${run.breach ? "border-rose-500/30 text-rose-300" : "border-emerald-500/30 text-emerald-300"}`}>
-                    {run.breach ? `break-in at ${run.breach_at_s}s` : "no break-in"}
-                  </span>
-                  <span className={`rounded-full border px-2 py-0.5 ${run.remediated ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"}`}>
-                    {run.remediated ? `fix verified at ${run.remediated_in_s}s` : "fix not verified"}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        </dl>
+        <p className="mt-4 border-t border-zinc-800/80 pt-3 text-[12px] text-zinc-600">
+          We store your name, avatar and the results of matches you run — nothing else. Deleting a match removes
+          it from this account permanently.
+        </p>
       </section>
     </main>
   );
