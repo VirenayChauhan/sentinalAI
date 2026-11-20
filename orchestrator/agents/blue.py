@@ -243,7 +243,10 @@ class BlueAgent:
             return "(source unavailable)"
         marker = '@app.get("/api/v1/users/search")'
         idx = content.find(marker)
-        return content[idx:idx + 900] if idx != -1 else content[:1200]
+        if idx == -1:
+            return content[:1200]
+        end = content.find("\n@app.", idx + len(marker))
+        return content[idx:end if end != -1 else idx + 1200].rstrip()
 
     async def _llm_mitigation(self, incident_query: str | None) -> bool:
         # Groq's free tier meters tokens per minute for the whole org, and Red
@@ -262,7 +265,8 @@ class BlueAgent:
             {"role": "system", "content": BLUE_PROMPT.replace("%EVIDENCE%", evidence)},
             {"role": "user", "content": (
                 "The attacker is active. Begin incident response now.\n\n"
-                "Relevant handler from app/main.py (copy snippets verbatim):\n"
+                "Complete handler under investigation, extracted from app/main.py "
+                "(copy snippets verbatim; do not re-read the file):\n"
                 f"```python\n{excerpt}\n```"
             )},
         ]

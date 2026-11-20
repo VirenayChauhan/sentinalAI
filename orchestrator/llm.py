@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 # kept small: bounded history, clipped tool output, and retries that respect
 # the server's retry-after instead of surfacing the 429 to the agents.
 NEWEST_TOOL_CHARS = 6000
-OLD_TOOL_CHARS = 300
+OLD_TOOL_CHARS = 500
 ASSISTANT_CHARS = 400
 BODY_WINDOW = 8
 MAX_ATTEMPTS = 3
@@ -69,6 +69,11 @@ def _retry_wait(exc: Exception) -> float | None:
     except ImportError:
         return None
     if not isinstance(exc, RateLimitError):
+        # Groq rejects a malformed generated tool call with a 400; a fresh
+        # sample usually comes back well-formed.
+        message = str(exc)
+        if "tool_use_failed" in message or "Tool call validation failed" in message:
+            return 1.5
         return None
     headers = getattr(getattr(exc, "response", None), "headers", None)
     if headers is not None:
