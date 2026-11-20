@@ -258,10 +258,14 @@ class BlueAgent:
         ]
         for _ in range(10):
             reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
-            messages.append(reply.assistant_message)
-            if reply.content.strip():
+            turn = dict(reply.assistant_message)
+            if not turn["content"]:
+                turn["content"] = reply.reasoning[:400]
+            messages.append(turn)
+            thought = reply.content.strip() or reply.reasoning
+            if thought:
                 self.bus.publish({"type": "blue.step", "status": "MITIGATING",
-                                  "thought": reply.content.strip()[:700]})
+                                  "thought": thought[:700]})
             if not reply.tool_calls:
                 messages.append({"role": "user", "content": "Call a tool. Read app/main.py before editing it."})
                 continue

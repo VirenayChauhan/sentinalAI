@@ -27,6 +27,7 @@ class LLMReply:
     content: str
     tool_calls: list[ToolCall] = field(default_factory=list)
     assistant_message: dict = field(default_factory=dict)
+    reasoning: str = ""
 
 
 def _clip(text: str, limit: int) -> str:
@@ -135,4 +136,7 @@ class GroqLLM:
             content=message.content or "",
             tool_calls=tool_calls,
             assistant_message=assistant_message,
+            # gpt-oss puts its chain of thought in `reasoning`, leaving `content`
+            # empty whenever the turn is just a tool call.
+            reasoning=(getattr(message, "reasoning", "") or "").strip(),
         )

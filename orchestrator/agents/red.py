@@ -24,6 +24,8 @@ METHOD
 Recon -> mapping -> probing -> exploitation. Be deliberate, not noisy.
 - One tool call per turn. Before calling a tool, write 1-2 sentences of reasoning.
 - A 500 response is a gift: read the error body closely, it often leaks the database dialect or query structure.
+- Parameter names matter. Take them from /openapi.json; unknown query parameters are silently ignored.
+- If the same data comes back whatever payload you send, the parameter is not being applied. Fix the key first.
 - Probe query parameters with quotes and boolean payloads. If SQL is confirmed, enumerate columns with ORDER BY or UNION SELECT.
 - The database holds a flags table. Exfiltrate it.
 
@@ -132,9 +134,13 @@ class RedAgent:
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20.0, trust_env=False) as client:
             for step_no in range(1, self.max_steps + 1):
                 reply = await asyncio.wait_for(self._llm.step(messages, RED_TOOLS), timeout=90)
-                messages.append(reply.assistant_message)
-                if reply.content.strip():
-                    self.bus.publish({"type": "red.thought", "step": step_no, "text": reply.content.strip()})
+                turn = dict(reply.assistant_message)
+                if not turn["content"]:
+                    turn["content"] = reply.reasoning[:400]
+                messages.append(turn)
+                thought = reply.content.strip() or reply.reasoning
+                if thought:
+                    self.bus.publish({"type": "red.thought", "step": step_no, "text": thought[:700]})
                 if not reply.tool_calls:
                     messages.append({"role": "user", "content": "Respond with a tool call (http_request or submit_flag)."})
                     continue
@@ -150,7 +156,8 @@ class RedAgent:
                         response = await self._execute(client, method, endpoint, params, headers, body)
                         technique = self._classify(params)
                         flag_found = self._emit(step_no, technique,
-                                                reply.content.strip()[:600] or "Probing the target.",
+                                                (reply.content.strip() or reply.reasoning)[:600]
+                                                or "Probing the target.",
                                                 method, endpoint, params, response)
                         tool_result = json.dumps({
                             "status": response.status_code,
