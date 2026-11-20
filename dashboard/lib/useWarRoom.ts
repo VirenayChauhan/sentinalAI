@@ -6,6 +6,14 @@ import type { SimResult, SimState, WarEvent } from "./types";
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8000/ws";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// A deployed build compiled without NEXT_PUBLIC_API_URL / NEXT_PUBLIC_WS_URL
+// silently aims at the viewer's own machine, which is never what a hosted demo
+// wants.
+const UNCONFIGURED_HOSTED_BUILD =
+  typeof window !== "undefined" &&
+  !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) &&
+  (WS_URL.includes("localhost") || API_URL.includes("localhost"));
+
 export function useWarRoom() {
   const [connected, setConnected] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -76,6 +84,11 @@ export function useWarRoom() {
       };
       ws.onclose = () => {
         setConnected(false);
+        if (UNCONFIGURED_HOSTED_BUILD) {
+          setHint(
+            "This build has no arena server configured — it is reaching for localhost:8000, so it only connects while an orchestrator runs on your own machine. Set NEXT_PUBLIC_API_URL and NEXT_PUBLIC_WS_URL in Vercel, then redeploy.",
+          );
+        }
         if (!disposed) retry.current = setTimeout(connect, 2000);
       };
       ws.onerror = () => ws.close();
