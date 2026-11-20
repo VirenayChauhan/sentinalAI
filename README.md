@@ -138,7 +138,7 @@ The dashboard is a static Next.js build, so it belongs on Vercel. The orchestrat
 
 ### 1. Orchestrator on Render (free)
 
-1. Render Dashboard → **New → Blueprint** → select this repo. Render reads `render.yaml`: Docker image built from `orchestrator/Dockerfile` (repo root as context), `SANDBOX_MODE=local`, `LLM_MODE=scripted`, health check on `/api/health`. First build takes ~3 minutes.
+1. Render Dashboard → **New → Blueprint** → select this repo. Render reads `render.yaml`: Docker image built from `orchestrator/Dockerfile` (repo root as context), `SANDBOX_MODE=local`, `LLM_MODE=groq`, health check on `/api/health`. The Groq key is declared with `sync: false`, so Render asks for it when you sync the blueprint or you add it later — the service runs with the rehearsed agents until a key is present. First build takes ~3 minutes.
 2. Copy the service URL (`https://<service>.onrender.com`). If the name is already taken globally, Render asks you to rename — use the new URL in step 2 of the dashboard section.
 3. Smoke test the live service:
    ```bash
@@ -149,7 +149,7 @@ The dashboard is a static Next.js build, so it belongs on Vercel. The orchestrat
 
 Free instances sleep after 15 minutes of inactivity; the first request (including the dashboard's WebSocket) wakes them, which takes ~30–60 seconds. The free tier is 0.1 CPU / 512 MB, so a full run takes ~30–60 s instead of ~15 s. The docker daemon is not available there — `local` mode runs the target as a child process bound to `127.0.0.1` inside the container, so the vulnerable service is never exposed.
 
-Optional: add `GROQ_API_KEY` in Render → Environment to run live LLM agents. Expect slower, less deterministic runs and Groq rate limits.
+Live agents: create a free key at https://console.groq.com → **API Keys**, then add it in Render → **Environment** as `GROQ_API_KEY` (or enter it when syncing the blueprint) and redeploy. Both agents switch to live model reasoning; if the key is missing or the API errors mid-run, each agent falls back to its rehearsed trace, so the match always completes. Expect slower, less deterministic runs and Groq rate limits (free tier: ~30 requests/min). The dashboard shows whether a match used live AI or rehearsed traces.
 
 The demo endpoints are intentionally unauthenticated. Only one simulation runs at a time, and every start restores the pristine vulnerable source.
 

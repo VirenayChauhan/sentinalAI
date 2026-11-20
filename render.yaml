@@ -11,7 +11,13 @@ services:
     envVars:
       - key: SANDBOX_MODE
         value: local
+      # Agents run live when GROQ_API_KEY is set; without it the simulation
+      # still runs end-to-end using the rehearsed traces.
       - key: LLM_MODE
-        value: scripted
+        value: groq
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_API_KEY
+        sync: false
       - key: TARGET_PORT
         value: "8001"
