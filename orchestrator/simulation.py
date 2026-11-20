@@ -96,14 +96,14 @@ class Simulation:
         blue_outcome = None
         try:
             try:
-                red_outcome = await asyncio.wait_for(red_task, timeout=120)
+                red_outcome = await asyncio.wait_for(red_task, timeout=180)
             except (asyncio.TimeoutError, TimeoutError):
                 self.bus.publish({"type": "sim.error", "message": "Red exceeded the attack window."})
             except Exception as exc:
                 self.bus.publish({"type": "sim.error", "message": f"Red failed: {exc}"})
             red_done.set()
             try:
-                blue_outcome = await asyncio.wait_for(blue_task, timeout=settings.blue_timeout_s + 15)
+                blue_outcome = await asyncio.wait_for(blue_task, timeout=settings.blue_timeout_s + 30)
             except (asyncio.TimeoutError, TimeoutError):
                 self.bus.publish({"type": "sim.error", "message": "Blue exceeded the response window."})
             except Exception as exc:

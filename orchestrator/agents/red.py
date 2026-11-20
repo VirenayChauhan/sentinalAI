@@ -131,7 +131,7 @@ class RedAgent:
         exploit_query = UNION_PAYLOAD
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20.0, trust_env=False) as client:
             for step_no in range(1, self.max_steps + 1):
-                reply = await asyncio.wait_for(self._llm.step(messages, RED_TOOLS), timeout=45)
+                reply = await asyncio.wait_for(self._llm.step(messages, RED_TOOLS), timeout=90)
                 messages.append(reply.assistant_message)
                 if reply.content.strip():
                     self.bus.publish({"type": "red.thought", "step": step_no, "text": reply.content.strip()})
@@ -155,7 +155,7 @@ class RedAgent:
                         tool_result = json.dumps({
                             "status": response.status_code,
                             "content_type": response.headers.get("content-type", ""),
-                            "body": response.text[:2500],
+                            "body": response.text[:1200],
                         })
                         if flag_found:
                             exploit_query = self._encode_query(params) or UNION_PAYLOAD

@@ -34,7 +34,7 @@ TOOLS
 - deploy: redeploy and replay the exploit. Only allowed after tests pass.
 
 RULES
-- Read app/main.py before editing it.
+- The suspect search handler is provided with the incident. Copy `old` verbatim from it; use read_file only for other files.
 - Call run_tests after every edit. If tests fail, inspect the output and repair your patch.
 - Never delete endpoints, never weaken tests, never hardcode the flag.
 - Keep the patch minimal. Parameterize SQL, add ownership checks, validate input.
@@ -233,17 +233,31 @@ class BlueAgent:
                 return False
         return await self._deploy_and_verify(incident_query)
 
+    def _handler_excerpt(self) -> str:
+        try:
+            content = self.sandbox.read_source("app/main.py")
+        except SandboxError:
+            return "(source unavailable)"
+        marker = '@app.get("/api/v1/users/search")'
+        idx = content.find(marker)
+        return content[idx:idx + 900] if idx != -1 else content[:1200]
+
     async def _llm_mitigation(self, incident_query: str | None) -> bool:
         evidence = "\n".join(
             json.dumps({key: log.get(key) for key in ("ts", "method", "path", "query", "status")})
             for log in list(self._recent)[-12:]
         )
+        excerpt = self._handler_excerpt()
         messages = [
             {"role": "system", "content": BLUE_PROMPT.replace("%EVIDENCE%", evidence)},
-            {"role": "user", "content": "The attacker is active. Begin incident response now."},
+            {"role": "user", "content": (
+                "The attacker is active. Begin incident response now.\n\n"
+                "Relevant handler from app/main.py (copy snippets verbatim):\n"
+                f"```python\n{excerpt}\n```"
+            )},
         ]
-        for _ in range(14):
-            reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=45)
+        for _ in range(10):
+            reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
             messages.append(reply.assistant_message)
             if reply.content.strip():
                 self.bus.publish({"type": "blue.step", "status": "MITIGATING",
