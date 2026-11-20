@@ -38,7 +38,7 @@ Mocked: the target application and its data. The flag is a fixed seed value (`FL
 
 | Layer | Tech |
 |---|---|
-| Dashboard | Next.js 14 (App Router), Tailwind, React Flow, lucide-react |
+| Dashboard | Next.js 14 (App Router), Tailwind, lucide-react, optional Supabase auth |
 | Orchestrator | Python 3.12+, FastAPI, WebSockets, httpx |
 | Agents | Groq (llama-3.3-70b) tool-calling, with a deterministic scripted fallback |
 | Isolation | Docker Engine API (or local subprocess mode for machines without Docker) |
@@ -64,7 +64,9 @@ cp .env.example .env       # then edit .env
 cd dashboard && npm install && npm run dev     # http://localhost:3001
 ```
 
-Open http://localhost:3001 and press **Start simulation**.
+Open http://localhost:3001, then **Enter the arena** and press **Start a match**. The landing page and the arena work without any account; profiles are optional (see below).
+
+To point the dashboard at a different orchestrator, copy `dashboard/.env.example` to `dashboard/.env.local` and set `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_WS_URL`.
 
 ### Configuration
 
@@ -100,7 +102,8 @@ breach @ 3.7s · remediated @ 7.4s · winner: blue
 target/          vulnerable FastAPI service + tests + Dockerfile
   baseline/      canonical vulnerable source, restored on every run
 orchestrator/    sandbox, agents, detector, event bus, WebSocket server
-dashboard/       Next.js war room
+dashboard/       Next.js landing page, live arena, login and profile
+supabase/        schema.sql — runs table + row-level security for saved history
 scripts/         smoke_sim.py — headless run for CI and prompt tuning
 ```
 
@@ -109,6 +112,25 @@ scripts/         smoke_sim.py — headless run for CI and prompt tuning
 ```bash
 SANDBOX_MODE=local LLM_MODE=mock .venv/Scripts/python.exe scripts/smoke_sim.py
 ```
+
+## Accounts and profiles (optional)
+
+Visitors can watch and start matches without signing in. Google sign-in adds a profile that keeps a history of matches they watched. It is wired through Supabase:
+
+1. Create a free project at https://supabase.com.
+2. **Authentication → Providers → Google**: enable it, then paste the client ID and secret from a Google Cloud OAuth client. In Google Cloud, add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
+3. **Authentication → URL Configuration**: set the Site URL to your deployment and add these redirect URLs:
+   - `https://sentinal-ai-delta.vercel.app/auth/callback`
+   - `http://localhost:3001/auth/callback`
+4. **SQL Editor**: run `supabase/schema.sql`. It creates `public.runs` with row-level security, so each user can only read and write their own rows.
+5. Add the keys to the dashboard environment (locally in `dashboard/.env.local`, on Vercel in Project Settings → Environment Variables):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon public key>
+   ```
+6. Redeploy the dashboard.
+
+Without these variables the site runs in open-demo mode: the login and profile pages explain that accounts are not configured, and nothing breaks. The runs table stores only the match verdict, timings and summary — the recovered secret is never persisted.
 
 ## Deploy
 
@@ -140,9 +162,10 @@ The demo endpoints are intentionally unauthenticated. Only one simulation runs a
    NEXT_PUBLIC_API_URL=https://<service>.onrender.com
    NEXT_PUBLIC_WS_URL=wss://<service>.onrender.com/ws
    ```
-4. Deploy.
+4. Optional, for Google sign-in and saved profiles: add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, then follow the Supabase steps above.
+5. Deploy.
 
-`NEXT_PUBLIC_*` values are inlined at build time — redeploy after changing them. Without them the dashboard falls back to `localhost:8000` and shows `link:offline` plus the wake-up notice. The Start button stays disabled until the WebSocket connects, so a cold Render instance cannot start a run in the void.
+`NEXT_PUBLIC_*` values are inlined at build time — redeploy after changing them. Without the API variables the dashboard falls back to `localhost:8000` and shows a connecting notice. The Start button stays disabled until the WebSocket connects, so a cold Render instance cannot start a run in the void.
 
 ### Why not everything on Vercel
 

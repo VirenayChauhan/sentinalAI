@@ -1,44 +1,37 @@
 "use client";
 
-import { useMemo } from "react";
-import ReactFlow, {
-  Background,
-  BackgroundVariant,
-  MarkerType,
-  type Edge,
-  type Node,
-} from "reactflow";
-import "reactflow/dist/style.css";
+import { Fragment } from "react";
+import { ArrowRight } from "lucide-react";
 
 const COLORS: Record<string, string> = {
-  idle: "#334155",
+  idle: "#3f3f46",
   attacking: "#f43f5e",
   degraded: "#f59e0b",
   patching: "#eab308",
   secure: "#34d399",
 };
 
-function ArenaNode({ data }: { data: Record<string, any> }) {
-  return (
-    <div className={`arena-node ${data.active ? "arena-node-active" : ""}`} style={{ borderColor: data.color }}>
-      <div className="text-[9px] uppercase tracking-[0.22em]" style={{ color: data.color }}>
-        {data.kind}
-      </div>
-      <div className="mt-1 text-[13px] font-semibold text-zinc-100">{data.label}</div>
-      <div className="mt-0.5 text-[10px] text-zinc-500">{data.sub}</div>
-      {data.badge ? (
-        <div
-          className="mt-2 inline-block border px-1.5 py-0.5 text-[9px] uppercase tracking-wider"
-          style={{ borderColor: data.color, color: data.color }}
-        >
-          {data.badge}
-        </div>
-      ) : null}
-    </div>
-  );
-}
+const TECHNIQUE_BADGE: Record<string, string> = {
+  RECON: "looking around",
+  PROBE: "testing input",
+  SQLi: "injecting commands",
+  SUBMIT: "claiming the win",
+};
 
-const nodeTypes = { arena: ArenaNode };
+const API_BADGE: Record<string, string> = {
+  degraded: "erroring",
+  patching: "being fixed",
+  secure: "fixed",
+};
+
+type Stage = {
+  kind: string;
+  label: string;
+  sub: string;
+  badge: string | null;
+  color: string;
+  active: boolean;
+};
 
 export default function AttackGraph({
   nodeStates,
@@ -51,115 +44,97 @@ export default function AttackGraph({
   const apiState = nodeStates.api ?? "idle";
   const attacking = redState === "attacking";
 
-  const nodes = useMemo<Node[]>(
-    () => [
-      {
-        id: "red",
-        type: "arena",
-        position: { x: 0, y: 90 },
-        data: {
-          kind: "Adversary",
-          label: "AGENT RED",
-          sub: attacking ? "executing exploit chain" : "standing by",
-          color: COLORS[redState] ?? COLORS.idle,
-          active: attacking,
-          badge: attacking ? technique : null,
-        },
-      },
-      {
-        id: "proxy",
-        type: "arena",
-        position: { x: 250, y: 90 },
-        data: {
-          kind: "Edge",
-          label: "REVERSE PROXY",
-          sub: "request inspection",
-          color: attacking ? "#f59e0b" : COLORS.idle,
-          active: attacking,
-          badge: attacking ? "traffic" : null,
-        },
-      },
-      {
-        id: "api",
-        type: "arena",
-        position: { x: 500, y: 90 },
-        data: {
-          kind: "Workload",
-          label: "TARGET API",
-          sub: "fastapi · /api/v1",
-          color: COLORS[apiState] ?? COLORS.idle,
-          active: apiState === "degraded" || apiState === "patching",
-          badge: apiState !== "idle" ? apiState : null,
-        },
-      },
-      {
-        id: "db",
-        type: "arena",
-        position: { x: 750, y: 90 },
-        data: {
-          kind: "Data",
-          label: "FLAG STORE",
-          sub: "sqlite · flags",
-          color: apiState === "degraded" ? "#f43f5e" : apiState === "secure" ? "#34d399" : COLORS.idle,
-          active: apiState === "degraded",
-          badge: apiState === "degraded" ? "exfiltrated" : null,
-        },
-      },
-    ],
-    [redState, apiState, attacking, technique],
-  );
-
-  const edges = useMemo<Edge[]>(() => {
-    const hot = "#f43f5e";
-    const cold = "#3f3f46";
-    const traffic = attacking ? hot : cold;
-    return [
-      {
-        id: "red-proxy",
-        source: "red",
-        target: "proxy",
-        animated: attacking,
-        style: { stroke: traffic, strokeDasharray: "6 4" },
-        markerEnd: { type: MarkerType.ArrowClosed, color: traffic },
-      },
-      {
-        id: "proxy-api",
-        source: "proxy",
-        target: "api",
-        animated: attacking,
-        style: { stroke: traffic },
-        markerEnd: { type: MarkerType.ArrowClosed, color: traffic },
-      },
-      {
-        id: "api-db",
-        source: "api",
-        target: "db",
-        animated: apiState === "degraded" || apiState === "secure",
-        style: { stroke: apiState === "secure" ? "#34d399" : traffic },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: apiState === "secure" ? "#34d399" : traffic,
-        },
-      },
-    ];
-  }, [attacking, apiState]);
+  const stages: Stage[] = [
+    {
+      kind: "Attacker",
+      label: "The attacker",
+      sub: attacking ? "hunting for a way in" : "waiting to start",
+      badge: attacking ? TECHNIQUE_BADGE[technique ?? "RECON"] ?? "probing" : null,
+      color: COLORS[redState] ?? COLORS.idle,
+      active: attacking,
+    },
+    {
+      kind: "Observer",
+      label: "Traffic log",
+      sub: "every request is recorded",
+      badge: attacking ? "watching" : null,
+      color: attacking ? "#38bdf8" : COLORS.idle,
+      active: attacking,
+    },
+    {
+      kind: "Victim",
+      label: "The demo app",
+      sub: "user search endpoint",
+      badge: API_BADGE[apiState] ?? null,
+      color: COLORS[apiState] ?? COLORS.idle,
+      active: apiState === "degraded" || apiState === "patching",
+    },
+    {
+      kind: "Data",
+      label: "Private data",
+      sub: "users + the secret",
+      badge: apiState === "degraded" ? "at risk" : apiState === "secure" ? "protected" : null,
+      color: apiState === "degraded" ? "#f43f5e" : apiState === "secure" ? "#34d399" : COLORS.idle,
+      active: apiState === "degraded",
+    },
+  ];
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={nodeTypes}
-      fitView
-      fitViewOptions={{ padding: 0.25 }}
-      proOptions={{ hideAttribution: true }}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      elementsSelectable={false}
-      panOnDrag={false}
-      zoomOnScroll={false}
-      zoomOnPinch={false}
-    >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1c2430" />
-    </ReactFlow>
+    <div className="flex h-full w-full items-center px-4 pt-8 sm:px-6">
+      {/* Desktop: four stages in a row */}
+      <div className="hidden w-full items-stretch justify-between gap-1.5 md:flex">
+        {stages.map((stage, index) => (
+          <Fragment key={stage.label}>
+            <div
+              className="min-w-0 flex-1 rounded-xl border bg-zinc-950/70 px-3 py-3"
+              style={{
+                borderColor: stage.color,
+                boxShadow: stage.active ? `0 0 22px -6px ${stage.color}` : undefined,
+              }}
+            >
+              <p className="text-[9px] uppercase tracking-[0.2em]" style={{ color: stage.color }}>
+                {stage.kind}
+              </p>
+              <p className="mt-1 truncate text-[13px] font-semibold text-zinc-100">{stage.label}</p>
+              <p className="mt-0.5 truncate text-[10.5px] text-zinc-500">{stage.sub}</p>
+              {stage.badge ? (
+                <span
+                  className="mt-2 inline-block rounded border px-1.5 py-0.5 text-[9px] uppercase tracking-wider"
+                  style={{ borderColor: stage.color, color: stage.color }}
+                >
+                  {stage.badge}
+                </span>
+              ) : (
+                <span className="mt-2 block h-[18px]" />
+              )}
+            </div>
+            {index < stages.length - 1 ? (
+              <span className="flex shrink-0 items-center text-zinc-600">
+                <ArrowRight className="h-4 w-4" />
+              </span>
+            ) : null}
+          </Fragment>
+        ))}
+      </div>
+
+      {/* Mobile: vertical stages with connectors */}
+      <div className="flex w-full flex-col justify-center md:hidden">
+        {stages.map((stage, index) => (
+          <div key={stage.label}>
+            <div className="flex items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${stage.active ? "animate-pulse" : ""}`}
+                style={{ background: stage.color }}
+              />
+              <span className="text-[12.5px] font-medium text-zinc-200">{stage.label}</span>
+              <span className="ml-auto truncate text-[10.5px] text-zinc-500">
+                {stage.badge ?? stage.sub}
+              </span>
+            </div>
+            {index < stages.length - 1 ? <div className="ml-[22px] h-2 w-px bg-zinc-800" /> : null}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

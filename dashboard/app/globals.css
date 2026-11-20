@@ -13,17 +13,25 @@ body {
 
 body {
   background:
-    radial-gradient(1100px 600px at 12% -10%, rgba(244, 63, 94, 0.07), transparent 60%),
-    radial-gradient(1000px 600px at 95% 0%, rgba(56, 189, 248, 0.08), transparent 60%),
-    #05070a;
+    radial-gradient(1200px 620px at 12% -12%, rgba(16, 185, 129, 0.06), transparent 60%),
+    radial-gradient(1000px 600px at 92% -4%, rgba(56, 189, 248, 0.06), transparent 60%),
+    #07090d;
   color: #e4e4e7;
-  font-family: ui-monospace, "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(63, 63, 70, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(63, 63, 70, 0.16) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 35%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, black 35%, transparent 78%);
 }
 
 .panel {
   background: linear-gradient(180deg, rgba(19, 24, 33, 0.92), rgba(10, 14, 20, 0.92));
   border: 1px solid rgba(63, 63, 70, 0.6);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 
 .scanlines {
@@ -43,30 +51,6 @@ body {
     transparent 1px,
     transparent 3px
   );
-}
-
-.arena-node {
-  width: 172px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: rgba(12, 16, 22, 0.95);
-  box-shadow: 0 0 24px rgba(0, 0, 0, 0.5);
-  transition: border-color 300ms ease, box-shadow 300ms ease;
-}
-
-.arena-node-active {
-  animation: pulseGlow 1.4s ease-in-out infinite;
-}
-
-@keyframes pulseGlow {
-  0%,
-  100% {
-    box-shadow: 0 0 10px rgba(244, 63, 94, 0.15);
-  }
-  50% {
-    box-shadow: 0 0 26px rgba(244, 63, 94, 0.45);
-  }
 }
 
 .soc-scroll::-webkit-scrollbar {
@@ -96,6 +80,3 @@ body {
   }
 }
 
-.react-flow__attribution {
-  display: none;
-}

@@ -11,6 +11,7 @@ export function useWarRoom() {
   const [hint, setHint] = useState<string | null>(null);
   const [state, setState] = useState<SimState>({
     status: "idle",
+    run_id: null,
     sandbox_mode: "—",
     llm_mode: "—",
     result: null,
@@ -30,6 +31,7 @@ export function useWarRoom() {
       setState((prev) => ({
         ...prev,
         status: (event.status as SimState["status"]) ?? prev.status,
+        run_id: event.run_id ?? prev.run_id,
         sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
         llm_mode: event.llm_mode ?? prev.llm_mode,
         result: (event.result as SimResult | null) ?? prev.result,
@@ -38,7 +40,20 @@ export function useWarRoom() {
     if (event.type === "sim.result") {
       setState((prev) => ({
         ...prev,
-        result: event as unknown as SimResult,
+        run_id: event.run_id ?? prev.run_id,
+        result: {
+          run_id: event.run_id ?? prev.run_id,
+          duration_s: event.duration_s ?? null,
+          winner: event.winner,
+          breach: event.breach,
+          remediated: event.remediated,
+          flag: event.flag ?? null,
+          breach_at_s: event.breach_at_s ?? null,
+          remediated_in_s: event.remediated_in_s ?? null,
+          summary: event.summary ?? "",
+          sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
+          llm_mode: event.llm_mode ?? prev.llm_mode,
+        },
         status: event.remediated ? "secured" : event.breach ? "compromised" : "timeout",
       }));
     }
@@ -86,23 +101,23 @@ export function useWarRoom() {
   const start = useCallback(() => {
     seen.current.clear();
     setEvents([]);
-    setState((prev) => ({ ...prev, status: "running", result: null }));
+    setState((prev) => ({ ...prev, status: "running", result: null, run_id: null }));
     void post("/api/simulation/start").then((ok) => {
       if (ok) {
         setHint(null);
         return;
       }
       setState((prev) => (prev.status === "running" ? { ...prev, status: "idle" } : prev));
-      setHint("orchestrator unreachable — a sleeping free instance can take ~1 min to wake. Retry shortly.");
+      setHint("Couldn't reach the arena server. A sleeping free instance can take about a minute to wake — try again shortly.");
     });
   }, [post]);
 
   const reset = useCallback(() => {
     seen.current.clear();
     setEvents([]);
-    setState((prev) => ({ ...prev, status: "idle", result: null }));
+    setState((prev) => ({ ...prev, status: "idle", result: null, run_id: null }));
     void post("/api/simulation/reset").then((ok) => {
-      if (!ok) setHint("orchestrator unreachable — the sandbox resets on the next start anyway.");
+      if (!ok) setHint("Couldn't reach the arena server. Starting a new match resets the sandbox anyway.");
     });
   }, [post]);
 

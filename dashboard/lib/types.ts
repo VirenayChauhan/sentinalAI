@@ -5,6 +5,8 @@ export type WarEvent = {
 };
 
 export type SimResult = {
+  run_id: string | null;
+  duration_s: number | null;
   winner: "red" | "blue" | "draw";
   breach: boolean;
   remediated: boolean;
@@ -20,6 +22,7 @@ export type SimStatus = "idle" | "running" | "secured" | "compromised" | "timeou
 
 export type SimState = {
   status: SimStatus;
+  run_id: string | null;
   sandbox_mode: string;
   llm_mode: string;
   result: SimResult | null;

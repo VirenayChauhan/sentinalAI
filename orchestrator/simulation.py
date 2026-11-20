@@ -1,5 +1,6 @@
 import asyncio
 import time
+import uuid
 
 from .config import settings
 from .events import EventBus
@@ -14,6 +15,7 @@ class Simulation:
         self.sandbox = TargetSandbox(self.bus)
         self.status = "idle"
         self.result: dict | None = None
+        self.run_id: str | None = None
         self.started_at: float | None = None
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
@@ -25,6 +27,7 @@ class Simulation:
     def state(self) -> dict:
         return {
             "status": self.status,
+            "run_id": self.run_id,
             "sandbox_mode": settings.sandbox_mode,
             "llm_mode": self.llm_mode,
             "result": self.result,
@@ -36,6 +39,7 @@ class Simulation:
                 return {"ok": False, "detail": "simulation already running"}
             self.bus.clear()
             self.result = None
+            self.run_id = uuid.uuid4().hex[:12]
             self.status = "running"
             self.started_at = time.time()
             self._publish_state()
@@ -116,16 +120,18 @@ class Simulation:
         remediated_at = round(blue_outcome.duration_s, 1) if remediated else None
 
         if breach and remediated:
-            summary = (f"Flag exfiltrated at {breach_at}s. Blue traced the injection, parameterized the query, "
-                       f"redeployed, and the replay attack was blocked — containment at {remediated_at}s.")
+            summary = (f"The attacker got in at {breach_at}s, then the defender wrote a fix, redeployed, "
+                       f"and blocked the same attack at {remediated_at}s.")
         elif remediated:
-            summary = f"Blue preempted exfiltration and verified containment at {remediated_at}s."
+            summary = f"The defender spotted the attack and sealed the hole at {remediated_at}s before anything was stolen."
         elif breach:
-            summary = f"Flag exfiltrated at {breach_at}s. Remediation did not hold; the target remains compromised."
+            summary = f"The attacker stole the secret at {breach_at}s. The fix did not hold."
         else:
-            summary = "No exfiltration and no verified remediation. The simulation ended inconclusively."
+            summary = "The match ended without a confirmed break-in or a verified fix."
 
         self.result = {
+            "run_id": self.run_id,
+            "duration_s": round(time.time() - self.started_at, 1) if self.started_at else None,
             "winner": "blue" if remediated else ("red" if breach else "draw"),
             "breach": breach,
             "remediated": remediated,

@@ -7,3 +7,4 @@ target/data/
 node_modules/
 .next/
 dashboard/.next/
+.env*.local
