@@ -25,7 +25,7 @@ class Settings:
     sandbox_mode: str = os.environ.get("SANDBOX_MODE", "docker")
     llm_mode: str = os.environ.get("LLM_MODE", "groq")
     groq_api_key: str = os.environ.get("GROQ_API_KEY", "")
-    groq_model: str = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+    groq_model: str = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
     target_port: int = int(os.environ.get("TARGET_PORT", "8001"))
     target_image: str = "sentinel-target:latest"
     target_container: str = "sentinel-target"

@@ -40,7 +40,7 @@ Mocked: the target application and its data. The flag is a fixed seed value (`FL
 |---|---|
 | Dashboard | Next.js 14 (App Router), Tailwind, lucide-react, optional Supabase auth |
 | Orchestrator | Python 3.12+, FastAPI, WebSockets, httpx |
-| Agents | Groq (llama-3.3-70b) tool-calling, with a deterministic scripted fallback |
+| Agents | Groq (openai/gpt-oss-120b) tool-calling, with a deterministic scripted fallback |
 | Isolation | Docker Engine API (or local subprocess mode for machines without Docker) |
 | Target | FastAPI, SQLite, pytest |
 
@@ -75,7 +75,7 @@ To point the dashboard at a different orchestrator, copy `dashboard/.env.example
 | `SANDBOX_MODE` | `docker` \| `local` | `local` runs the target as a subprocess; no Docker needed |
 | `LLM_MODE` | `groq` \| `scripted` | Falls back to scripted agents when `GROQ_API_KEY` is empty |
 | `GROQ_API_KEY` | string | Free key from https://console.groq.com |
-| `GROQ_MODEL` | model id | default `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | model id | default `openai/gpt-oss-120b` (Llama 3.x was retired from self-serve in 2026) |
 | `TARGET_PORT` | int | target binds here (default 8001) |
 | `BLUE_TRIAGE_DELAY_S` | seconds | Blue holds the incident open before patching (default 2.5), so the full attack chain is observable on fast machines |
 
