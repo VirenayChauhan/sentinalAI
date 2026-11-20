@@ -243,6 +243,13 @@ class BlueAgent:
         return content[idx:idx + 900] if idx != -1 else content[:1200]
 
     async def _llm_mitigation(self, incident_query: str | None) -> bool:
+        # Groq's free tier meters tokens per minute for the whole org, and Red
+        # is still spending that budget mid-attack. Let the attack window close
+        # first so the response loop does not bounce off 429s.
+        try:
+            await asyncio.wait_for(self.red_done.wait(), timeout=45)
+        except (asyncio.TimeoutError, TimeoutError):
+            pass
         evidence = "\n".join(
             json.dumps({key: log.get(key) for key in ("ts", "method", "path", "query", "status")})
             for log in list(self._recent)[-12:]
