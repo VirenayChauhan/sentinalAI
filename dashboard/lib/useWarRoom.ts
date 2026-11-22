@@ -86,7 +86,7 @@ export function useWarRoom() {
         setConnected(false);
         if (UNCONFIGURED_HOSTED_BUILD) {
           setHint(
-            "This build has no arena server configured — it is reaching for localhost:8000, so it only connects while an orchestrator runs on your own machine. Set NEXT_PUBLIC_API_URL and NEXT_PUBLIC_WS_URL in Vercel, then redeploy.",
+            "This build has no arena server configured. It is reaching for localhost:8000, so it only connects while an orchestrator runs on your own machine. Set NEXT_PUBLIC_API_URL and NEXT_PUBLIC_WS_URL in Vercel, then redeploy.",
           );
         }
         if (!disposed) retry.current = setTimeout(connect, 2000);
@@ -121,7 +121,7 @@ export function useWarRoom() {
         return;
       }
       setState((prev) => (prev.status === "running" ? { ...prev, status: "idle" } : prev));
-      setHint("Couldn't reach the arena server. A sleeping free instance can take about a minute to wake — try again shortly.");
+      setHint("Couldn't reach the arena server. A sleeping free instance can take about a minute to wake. Try again shortly.");
     });
   }, [post]);
 

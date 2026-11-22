@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { KeyRound, Mail, ShieldCheck } from "lucide-react";
 import ProfileIdentity from "@/components/ProfileIdentity";
 import SavedMatches, { type RunRow } from "@/components/SavedMatches";
@@ -7,25 +8,30 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: "Your profile",
+  description: "Your saved match history, attacker and defender record included.",
+};
+
 function SetupNotice() {
   return (
-    <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6">
-      <div className="flex items-center gap-2 text-amber-200">
+    <div className="rounded-[6px] border border-brand/25 bg-brand/[0.06] p-6">
+      <div className="flex items-center gap-2 text-brand">
         <KeyRound className="h-4 w-4" />
         <p className="text-sm font-semibold">Profiles need a Supabase project</p>
       </div>
-      <ol className="mt-4 space-y-2 text-sm leading-relaxed text-amber-100/70">
+      <ol className="mt-4 space-y-2 text-sm leading-relaxed text-brand/80">
         <li>1. Create a free project at supabase.com.</li>
         <li>2. Enable the Google provider under Authentication → Providers (paste your Google OAuth client ID and secret).</li>
         <li>3. Run supabase/schema.sql in the Supabase SQL editor to create the runs table.</li>
         <li>
-          4. Add <code className="font-mono text-amber-200">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-          <code className="font-mono text-amber-200">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to the dashboard
+          4. Add <code className="font-mono text-[12.5px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+          <code className="font-mono text-[12.5px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to the dashboard
           environment, then redeploy.
         </li>
       </ol>
-      <p className="mt-4 text-[13px] text-amber-100/60">
-        Watching matches works without any of this — only saved profiles depend on it.
+      <p className="mt-4 text-[13px] text-brand/60">
+        Watching matches works without any of this. Only saved profiles depend on it.
       </p>
     </div>
   );
@@ -35,8 +41,12 @@ export default async function ProfilePage() {
   if (!supabaseConfigured) {
     return (
       <main className="mx-auto w-full max-w-4xl px-4 py-12">
-        <h1 className="text-2xl font-semibold text-zinc-50">Your profile</h1>
-        <p className="mt-2 text-sm text-zinc-400">Saved match history lives here once accounts are switched on.</p>
+        <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">
+          <span className="h-px w-8 bg-brand" />
+          Account
+        </p>
+        <h1 className="mt-3 font-serif text-3xl text-bone">Your profile</h1>
+        <p className="mt-2 text-sm text-bone-dim">Saved match history lives here once accounts are switched on.</p>
         <div className="mt-6">
           <SetupNotice />
         </div>
@@ -71,10 +81,13 @@ export default async function ProfilePage() {
   const provider = (user.app_metadata?.provider as string | undefined) ?? "google";
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-10">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-10">
       <div className="mb-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500">Account</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-50">Your profile</h1>
+        <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">
+          <span className="h-px w-8 bg-brand" />
+          Account
+        </p>
+        <h1 className="mt-3 font-serif text-3xl leading-tight text-bone">Your profile</h1>
       </div>
 
       <ProfileIdentity name={name} email={user.email ?? null} avatar={avatar} joined={joined} canEdit />
@@ -83,30 +96,30 @@ export default async function ProfilePage() {
         <SavedMatches initialRuns={rows} userId={user.id} loadError={Boolean(error)} />
       </div>
 
-      <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-        <h2 className="text-lg font-semibold text-zinc-100">Account details</h2>
+      <section className="mt-6 rounded-[6px] border border-line bg-coal/70 p-5">
+        <h2 className="font-serif text-xl text-bone">Account details</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <dt className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+            <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-bone-faint">
               <Mail className="h-3 w-3" />
               Email
             </dt>
-            <dd className="mt-1 truncate text-sm text-zinc-300">{user.email}</dd>
+            <dd className="mt-1 truncate text-sm text-bone-dim">{user.email}</dd>
           </div>
           <div>
-            <dt className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+            <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-bone-faint">
               <ShieldCheck className="h-3 w-3" />
               Sign-in method
             </dt>
-            <dd className="mt-1 text-sm capitalize text-zinc-300">{provider}</dd>
+            <dd className="mt-1 text-sm capitalize text-bone-dim">{provider}</dd>
           </div>
           <div>
-            <dt className="text-[11px] uppercase tracking-wider text-zinc-500">Member since</dt>
-            <dd className="mt-1 text-sm text-zinc-300">{joined}</dd>
+            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone-faint">Member since</dt>
+            <dd className="mt-1 text-sm text-bone-dim">{joined}</dd>
           </div>
         </dl>
-        <p className="mt-4 border-t border-zinc-800/80 pt-3 text-[12px] text-zinc-600">
-          We store your name, avatar and the results of matches you run — nothing else. Deleting a match removes
+        <p className="mt-4 border-t border-line pt-3 text-[12px] leading-relaxed text-bone-faint">
+          We store your name, avatar and the results of matches you run, nothing else. Deleting a match removes
           it from this account permanently.
         </p>
       </section>

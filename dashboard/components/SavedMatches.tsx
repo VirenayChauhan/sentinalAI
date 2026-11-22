@@ -28,10 +28,10 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <div className="text-zinc-500">{icon}</div>
-      <p className="mt-2 text-2xl font-semibold text-zinc-100">{value}</p>
-      <p className="text-[12px] text-zinc-500">{label}</p>
+    <div className="rounded-[6px] border border-line bg-coal/70 p-4">
+      <div className="text-bone-faint">{icon}</div>
+      <p className="mt-2 font-mono text-[26px] leading-none tabular-nums text-bone">{String(value).padStart(2, "0")}</p>
+      <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-bone-faint">{label}</p>
     </div>
   );
 }
@@ -39,24 +39,24 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
 function Verdict({ winner }: { winner: RunRow["winner"] }) {
   if (winner === "blue") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 px-2 py-0.5 text-[11px] text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-[3px] border border-emerald-500/30 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-300">
         <ShieldCheck className="h-3 w-3" />
-        Defender
+        defender
       </span>
     );
   }
   if (winner === "red") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 px-2 py-0.5 text-[11px] text-rose-300">
+      <span className="inline-flex items-center gap-1 rounded-[3px] border border-rose-500/30 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-rose-300">
         <Skull className="h-3 w-3" />
-        Attacker
+        attacker
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400">
+    <span className="inline-flex items-center gap-1 rounded-[3px] border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-bone-dim">
       <CircleMinus className="h-3 w-3" />
-      Draw
+      draw
     </span>
   );
 }
@@ -125,24 +125,24 @@ export default function SavedMatches({
         <StatCard icon={<Database className="h-4 w-4" />} label="Fixes verified" value={fixesVerified} />
       </div>
 
-      <section className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/40">
-        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-800/80 px-5 py-4">
+      <section className="mt-8 rounded-[6px] border border-line bg-coal/70">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-zinc-100">Saved matches</h2>
-            <p className="text-[12.5px] text-zinc-500">
-              Results from matches you ran while signed in. Newest first.
+            <h2 className="font-serif text-xl text-bone">Saved matches</h2>
+            <p className="mt-0.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-bone-faint">
+              Results from matches run while signed in · newest first
             </p>
           </div>
           {runs.length > 0 ? (
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border border-zinc-800 p-0.5">
+              <div className="flex rounded-[4px] border border-line p-0.5">
                 {FILTERS.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setFilter(item.id)}
-                    className={`rounded-md px-2.5 py-1 text-[12px] transition ${
-                      filter === item.id ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+                    className={`rounded-[3px] px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] transition ${
+                      filter === item.id ? "bg-raised text-bone" : "text-bone-faint hover:text-bone-dim"
                     }`}
                   >
                     {item.label}
@@ -155,14 +155,14 @@ export default function SavedMatches({
                     type="button"
                     onClick={clearAll}
                     disabled={busy}
-                    className="rounded-md border border-rose-500/40 px-2.5 py-1 text-[12px] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
+                    className="rounded-[4px] border border-rose-500/40 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
                   >
                     Delete all {runs.length}?
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmClear(false)}
-                    className="rounded-md px-2 py-1 text-[12px] text-zinc-500 transition hover:text-zinc-300"
+                    className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-bone-dim"
                   >
                     Cancel
                   </button>
@@ -171,7 +171,7 @@ export default function SavedMatches({
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}
-                  className="rounded-md px-2 py-1 text-[12px] text-zinc-500 transition hover:text-rose-300"
+                  className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-rose-300"
                 >
                   Clear history
                 </button>
@@ -181,60 +181,60 @@ export default function SavedMatches({
         </div>
 
         {actionError ? (
-          <div className="mx-5 mt-4 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3.5 py-2.5 text-[12.5px] text-rose-200/80">
+          <div className="mx-5 mt-4 rounded-[5px] border border-rose-500/30 bg-rose-500/5 px-3.5 py-2.5 text-[12.5px] text-rose-200/80">
             {actionError}
           </div>
         ) : null}
 
         <div className="p-5">
           {loadError ? (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200/80">
+            <div className="rounded-[6px] border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200/80">
               Could not load history. If this is a new project, run{" "}
               <code className="font-mono text-rose-200">supabase/schema.sql</code> first.
             </div>
           ) : runs.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 px-6 py-12 text-center">
-              <p className="text-sm text-zinc-400">No saved matches yet.</p>
-              <p className="mt-1 text-[12.5px] text-zinc-600">
+            <div className="rounded-[6px] border border-dashed border-line px-6 py-12 text-center">
+              <p className="text-sm text-bone-dim">No saved matches yet.</p>
+              <p className="mt-1 font-mono text-[11px] text-bone-faint">
                 Start a match while signed in and the result will appear here automatically.
               </p>
               <Link
                 href="/arena"
-                className="mt-5 inline-flex items-center gap-1.5 text-sm text-emerald-300 transition hover:text-emerald-200"
+                className="mt-5 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand transition hover:text-brand-strong"
               >
                 Enter the arena
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           ) : visible.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-zinc-500">No matches with that verdict yet.</p>
+            <p className="py-8 text-center font-mono text-[11px] text-bone-faint">No matches with that verdict yet.</p>
           ) : (
             <ul className="space-y-2">
               {visible.map((run) => (
-                <li key={run.id} className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-4">
+                <li key={run.id} className="rounded-[6px] border border-line bg-night/50 p-4">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <Verdict winner={run.winner} />
-                    <span className="text-[12px] text-zinc-500">
+                    <span className="font-mono text-[11px] tabular-nums text-bone-faint">
                       {new Date(run.created_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}
                     </span>
-                    <span className="rounded-full border border-zinc-800 px-2 py-0.5 text-[10.5px] uppercase tracking-wider text-zinc-500">
-                      {run.llm_mode === "groq" ? "live ai" : "rehearsed"}
+                    <span className="rounded-[3px] border border-line px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-bone-faint">
+                      {run.llm_mode === "groq" ? "live model" : "scripted"}
                     </span>
-                    <span className="ml-auto font-mono text-[10.5px] text-zinc-600">{run.run_id}</span>
+                    <span className="ml-auto font-mono text-[10px] text-bone-faint">{run.run_id}</span>
                     {confirmDelete === run.id ? (
                       <span className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => removeOne(run.id)}
                           disabled={busy}
-                          className="rounded-md border border-rose-500/40 px-2 py-0.5 text-[11px] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
+                          className="rounded-[4px] border border-rose-500/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(null)}
-                          className="rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 transition hover:text-zinc-300"
+                          className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-bone-faint transition hover:text-bone-dim"
                         >
                           Cancel
                         </button>
@@ -244,23 +244,23 @@ export default function SavedMatches({
                         type="button"
                         onClick={() => setConfirmDelete(run.id)}
                         title="Delete this match"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-600 transition hover:bg-zinc-800 hover:text-rose-300"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-rose-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
-                  <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">{run.summary}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  <p className="mt-2 text-[13px] leading-relaxed text-bone-dim">{run.summary}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em]">
                     <span
-                      className={`rounded-full border px-2 py-0.5 ${
+                      className={`rounded-[3px] border px-2 py-0.5 ${
                         run.breach ? "border-rose-500/30 text-rose-300" : "border-emerald-500/30 text-emerald-300"
                       }`}
                     >
                       {run.breach ? `break-in at ${run.breach_at_s}s` : "no break-in"}
                     </span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 ${
+                      className={`rounded-[3px] border px-2 py-0.5 ${
                         run.remediated ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"
                       }`}
                     >

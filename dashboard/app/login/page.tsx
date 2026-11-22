@@ -52,14 +52,18 @@ function LoginCard() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-7 shadow-2xl shadow-black/40">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950">
-        <ShieldCheck className="h-5 w-5 text-emerald-400" />
+    <div className="rounded-[8px] border border-[#c6bba1] bg-paper p-8 text-ink shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)]">
+      <div className="flex items-start justify-between">
+        <span className="flex h-11 w-11 items-center justify-center rounded-[5px] border border-ink/15 bg-ink">
+          <ShieldCheck className="h-5 w-5 text-brand" />
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-dim">Sign in</span>
       </div>
-      <h1 className="mt-5 text-2xl font-semibold text-zinc-100">Sign in to keep score</h1>
-      <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-        Watching matches is free and needs no account. Sign in to save each result to your profile and see how
-        the attacker and defender have traded wins over time.
+
+      <h1 className="mt-7 font-serif text-[32px] leading-[1.08] tracking-[-0.01em]">Keep score of the match.</h1>
+      <p className="mt-3 text-[14px] leading-relaxed text-ink-dim">
+        Watching is free and needs no account. Sign in to save each result to your profile and see how the
+        attacker and defender have traded wins.
       </p>
 
       {supabaseConfigured ? (
@@ -67,38 +71,38 @@ function LoginCard() {
           type="button"
           onClick={signIn}
           disabled={busy}
-          className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-zinc-900 transition hover:bg-zinc-100 disabled:opacity-60"
+          className="mt-7 flex w-full items-center justify-center gap-2.5 rounded-[5px] border border-ink/15 bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-[#f7f3ea] disabled:opacity-60"
         >
           <GoogleMark />
           {busy ? "Opening Google…" : "Continue with Google"}
         </button>
       ) : (
-        <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200/90">
-          <p className="font-medium">Sign-in is not configured yet.</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-amber-200/70">
-            Add <code className="font-mono text-amber-200">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-            <code className="font-mono text-amber-200">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to the dashboard
+        <div className="mt-7 rounded-[5px] border border-[#b08324]/40 bg-[#f6e7c4] p-4">
+          <p className="text-sm font-medium text-[#6b4e12]">Sign-in is not configured yet.</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#6b4e12]/80">
+            Add <code className="font-mono text-[12px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+            <code className="font-mono text-[12px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to the dashboard
             environment, then enable the Google provider in Supabase.
           </p>
         </div>
       )}
 
       {error ? (
-        <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-[13px] text-rose-300">
+        <p className="mt-4 rounded-[5px] border border-[#a2412f]/40 bg-[#f7e3dd] px-3 py-2 text-[13px] text-[#8f2f22]">
           {error}
         </p>
       ) : null}
 
-      <p className="mt-6 text-[12px] leading-relaxed text-zinc-600">
+      <p className="mt-7 text-[12px] leading-relaxed text-ink-dim/80">
         We store your name, avatar and the results of matches you run. Nothing else. You can sign out any time.
       </p>
 
-      <div className="mt-6 flex items-center justify-between border-t border-zinc-800 pt-4 text-sm">
-        <Link href="/" className="flex items-center gap-1.5 text-zinc-400 transition hover:text-zinc-200">
-          <ArrowLeft className="h-4 w-4" />
+      <div className="mt-6 flex items-center justify-between border-t border-[#c6bba1] pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em]">
+        <Link href="/" className="flex items-center gap-1.5 text-ink-dim transition hover:text-ink">
+          <ArrowLeft className="h-3.5 w-3.5" />
           Back home
         </Link>
-        <Link href="/arena" className="text-zinc-400 transition hover:text-zinc-200">
+        <Link href="/arena" className="text-ink-dim transition hover:text-ink">
           Watch without an account
         </Link>
       </div>
@@ -108,12 +112,17 @@ function LoginCard() {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-6xl items-center justify-center px-4 py-16">
-      <Suspense
-        fallback={<div className="h-80 w-full max-w-md animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/40" />}
-      >
-        <LoginCard />
-      </Suspense>
+    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-6xl flex-col items-center justify-center px-4 py-16">
+      <div className="w-full max-w-md">
+        <Suspense
+          fallback={<div className="h-[420px] w-full animate-pulse rounded-[8px] border border-[#c6bba1] bg-paper/60" />}
+        >
+          <LoginCard />
+        </Suspense>
+        <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-bone-faint">
+          Signing in is optional
+        </p>
+      </div>
     </main>
   );
 }

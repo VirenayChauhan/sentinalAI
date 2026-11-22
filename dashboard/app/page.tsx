@@ -1,271 +1,281 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Bug,
-  CheckCircle2,
-  Database,
-  FileCode2,
-  GitBranch,
-  Lock,
-  Play,
-  Radar,
-  ShieldCheck,
-  TestTube2,
-} from "lucide-react";
+import { ArrowRight, Lock, Play, ShieldCheck } from "lucide-react";
 
-function FlowRow({
-  icon,
-  title,
-  body,
-  tone,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  tone: "rose" | "zinc" | "emerald";
-}) {
-  const tones = {
-    rose: "border-rose-500/30 bg-rose-500/5 text-rose-300",
-    zinc: "border-zinc-700 bg-zinc-900/60 text-zinc-300",
-    emerald: "border-emerald-500/30 bg-emerald-500/5 text-emerald-300",
-  };
+type LogEntry = {
+  time: string;
+  actor: "RED" | "BLUE";
+  text: string;
+  status: string;
+  hot?: boolean;
+};
+
+const LOG: LogEntry[] = [
+  { time: "09:41:02", actor: "RED", text: "GET /openapi.json", status: "200" },
+  { time: "09:41:04", actor: "RED", text: "GET /users/search?query=alice", status: "200" },
+  { time: "09:41:05", actor: "RED", text: "GET /users/search?query=%27", status: "500" },
+  { time: "09:41:07", actor: "RED", text: "GET /users/search?query=%27 UNION SELECT ...", status: "200", hot: true },
+  { time: "09:41:09", actor: "BLUE", text: "detected: sql injection on /users/search", status: "FLAG" },
+  { time: "09:41:14", actor: "BLUE", text: "patch app/main.py  +6 -2", status: "OK" },
+  { time: "09:41:21", actor: "BLUE", text: "pytest -q", status: "12 passed" },
+  { time: "09:41:24", actor: "BLUE", text: "replay: same payload", status: "blocked" },
+];
+
+const STEPS = [
+  {
+    title: "The attacker goes looking",
+    body: "It reads the app's own API map, sends a harmless search, then a single quote. The raw database error tells it that user input is being pasted into SQL.",
+    actor: "Attacker",
+  },
+  {
+    title: "The defender reads the traffic",
+    body: "A second agent tails the live request log, matches the error to a known pattern, and names the endpoint that is being abused.",
+    actor: "Defender",
+  },
+  {
+    title: "The fix ships behind tests",
+    body: "The query is rewritten so input travels as data. The project's test suite runs before the app restarts on the patched code.",
+    actor: "Defender",
+  },
+  {
+    title: "The replay has to fail",
+    body: "The original payload is sent again. If it still works, the defender has not won. If it fails, the match is over.",
+    actor: "Defender",
+  },
+];
+
+const FACTS = [
+  { label: "Target", value: "FastAPI and SQLite demo app" },
+  { label: "Tests", value: "pytest, run before every redeploy" },
+  { label: "Deploy", value: "process restart on patched source" },
+  { label: "Proof", value: "the attacker's payload replayed" },
+];
+
+function LogRow({ entry }: { entry: LogEntry }) {
+  const actorTone = entry.actor === "RED" ? "text-rose-400" : "text-emerald-400";
+  const statusTone = entry.hot
+    ? "text-rose-300"
+    : entry.status === "500" || entry.status === "FLAG"
+      ? "text-amber-300"
+      : entry.status === "blocked"
+        ? "text-emerald-300"
+        : "text-bone-faint";
   return (
-    <div className={`flex items-start gap-3 rounded-xl border p-3 ${tones[tone]}`}>
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/30">
-        {icon}
-      </span>
-      <div>
-        <p className="text-sm font-medium text-zinc-100">{title}</p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-400">{body}</p>
+    <div className="grid grid-cols-[52px_34px_1fr_auto] items-baseline gap-x-3 border-b border-line/60 py-1.5 text-[11px] last:border-0">
+      <span className="text-bone-faint">{entry.time}</span>
+      <span className={`font-semibold ${actorTone}`}>{entry.actor}</span>
+      <span className={`truncate ${entry.hot ? "text-rose-200" : "text-bone-dim"}`}>{entry.text}</span>
+      <span className={`pl-2 text-right ${statusTone}`}>{entry.status}</span>
+    </div>
+  );
+}
+
+function CodeCompare() {
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <div className="overflow-hidden rounded-[6px] border border-rose-500/25 bg-night">
+        <div className="flex items-center justify-between border-b border-line px-3.5 py-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-rose-300">Before · string-built SQL</span>
+          <span className="font-mono text-[10px] text-bone-faint">app/main.py</span>
+        </div>
+        <pre className="px-4 py-3 font-mono text-[12px] leading-relaxed text-bone-dim whitespace-pre-wrap break-words">
+{`sql = f"SELECT id, username, role FROM users
+       WHERE username LIKE '%{query}%'"
+rows = conn.execute(sql).fetchall()`}
+        </pre>
+      </div>
+      <div className="overflow-hidden rounded-[6px] border border-emerald-500/25 bg-night">
+        <div className="flex items-center justify-between border-b border-line px-3.5 py-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-300">After · parameterized</span>
+          <span className="font-mono text-[10px] text-bone-faint">app/main.py</span>
+        </div>
+        <pre className="px-4 py-3 font-mono text-[12px] leading-relaxed text-bone-dim whitespace-pre-wrap break-words">
+{`sql = "SELECT id, username, role FROM users
+       WHERE username LIKE ?"
+rows = conn.execute(sql, (f"%{query}%",)).fetchall()`}
+        </pre>
       </div>
     </div>
   );
 }
 
-const STEPS = [
-  {
-    icon: Bug,
-    title: "The attacker goes looking",
-    body: "It maps the app, pokes at the search box, and works out that the database will run whatever it is told.",
-    tone: "text-rose-300",
-  },
-  {
-    icon: Radar,
-    title: "The defender connects the dots",
-    body: "A second AI tails the live request log, recognises the error pattern, and opens the exact file to blame.",
-    tone: "text-sky-300",
-  },
-  {
-    icon: ShieldCheck,
-    title: "The fix is proven, not promised",
-    body: "It rewrites the vulnerable query, runs the tests, redeploys, and replays the attack to confirm it now fails.",
-    tone: "text-emerald-300",
-  },
-];
-
-const REAL = [
-  {
-    icon: FileCode2,
-    title: "Real code",
-    body: "Agents read and edit an actual FastAPI service, not a mock animation.",
-  },
-  {
-    icon: Bug,
-    title: "Real break-in",
-    body: "The flaw is a textbook SQL injection in a user search endpoint.",
-  },
-  {
-    icon: TestTube2,
-    title: "Real tests",
-    body: "Every patch has to keep the existing test suite green before it ships.",
-  },
-  {
-    icon: GitBranch,
-    title: "Real redeploy",
-    body: "The service restarts, then the original attack is replayed against the new build.",
-  },
-];
-
 export default function LandingPage() {
   return (
     <main>
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden border-b border-line">
         <div className="grid-bg pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto grid max-w-6xl gap-14 px-4 pb-20 pt-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:pt-24">
+        <div className="relative mx-auto grid max-w-6xl gap-14 px-4 pb-20 pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:items-start lg:gap-16 lg:pb-24 lg:pt-24">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/5 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-              Live autonomous match
-            </span>
-            <h1 className="mt-6 text-4xl font-semibold leading-[1.06] tracking-tight text-zinc-50 sm:text-5xl lg:text-[3.5rem]">
+            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">
+              <span className="h-px w-10 bg-brand" />
+              Autonomous match · red vs blue
+            </p>
+            <h1 className="mt-6 font-serif text-[clamp(2.7rem,6vw,4.4rem)] leading-[1.02] tracking-[-0.01em] text-bone">
               An AI tries to break in.
               <br />
-              <span className="text-emerald-300">Another AI stops it.</span>
+              <em className="text-brand">Another AI stops it.</em>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-              Two AI agents share one deliberately insecure demo web app. One hunts for a way in. The other
-              watches every request, spots the break-in, fixes the code, and proves the fix by running the same
-              attack again.
+            <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-bone-dim">
+              Two agents share a small, intentionally breakable web app. One hunts for a way in. The other reads
+              every request, patches the code, and proves the fix by replaying the same attack.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/arena"
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-400"
+                className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-5 py-2.5 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong"
               >
                 <Play className="h-4 w-4" />
                 Enter the arena
               </Link>
               <Link
-                href="#how"
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+                href="#proof"
+                className="inline-flex items-center gap-2 rounded-[5px] border border-line px-5 py-2.5 text-sm font-medium text-bone transition hover:border-bone-faint"
               >
-                See how it works
+                See the real fix
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
-            <p className="mt-4 text-sm text-zinc-500">
-              No account needed to watch. Sign in only if you want to keep a record of your matches.
+            <p className="mt-5 font-mono text-[11.5px] text-bone-faint">
+              No account to watch. Sign in to keep a record of your matches.
             </p>
           </div>
 
-          <div className="relative">
-            <div className="absolute -inset-6 rounded-[2rem] bg-emerald-500/5 blur-2xl" />
-            <div className="relative rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-2xl shadow-black/50">
-              <div className="flex items-center justify-between px-1 pb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
-                <span>What a match looks like</span>
-                <span className="flex items-center gap-1.5 text-emerald-300">
+          <div className="relative lg:mt-14">
+            <div className="panel ticks overflow-hidden">
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-bone-faint">
+                  One run, second by second
+                </span>
+                <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  replay verified
+                  live feed
                 </span>
               </div>
-
-              <div className="space-y-2">
-                <FlowRow
-                  tone="rose"
-                  icon={<Bug className="h-4 w-4" />}
-                  title="The attacker"
-                  body="“The search box trusts its input. Let's see what the database does with this.”"
-                />
-                <div className="ml-7 h-3 w-px bg-zinc-700" />
-                <FlowRow
-                  tone="zinc"
-                  icon={<Database className="h-4 w-4" />}
-                  title="The demo app"
-                  body="A small user directory. Its search endpoint pastes input straight into a query."
-                />
-                <div className="ml-7 h-3 w-px bg-zinc-700" />
-                <FlowRow
-                  tone="emerald"
-                  icon={<ShieldCheck className="h-4 w-4" />}
-                  title="The defender"
-                  body="“The query is built with string concatenation. Sending the value separately closes it.”"
-                />
+              <div className="px-4 py-2">
+                {LOG.map((entry) => (
+                  <LogRow key={entry.time + entry.text} entry={entry} />
+                ))}
               </div>
-
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-sm text-emerald-200/90">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                Same attack replayed after the patch: blocked.
+              <div className="flex items-center justify-between border-t border-line bg-coal/60 px-4 py-3">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-bone-faint">
+                  verdict
+                </span>
+                <span className="stamp text-emerald-300">Contained</span>
               </div>
             </div>
+            <p className="mt-3 text-right font-mono text-[10.5px] tracking-[0.04em] text-bone-faint">
+              condensed from a real match log
+            </p>
           </div>
         </div>
       </section>
 
-      <section id="how" className="border-t border-zinc-800/70 bg-zinc-950/40">
-        <div className="mx-auto max-w-6xl px-4 py-16 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">How it works</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
-              A break-in and a fix, in under a minute.
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-zinc-400">
-              Every match is a full loop: attack, detection, patch, test, redeploy, replay. You watch it happen
-              as it happens.
+      <section id="how" className="scroll-mt-14 bg-paper text-ink">
+        <div className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-dim">How a match runs</p>
+              <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-[-0.01em] sm:text-5xl">
+                Attack, detect, patch, prove.
+              </h2>
+            </div>
+            <p className="max-w-xs font-mono text-[12px] leading-relaxed text-ink-dim">
+              One pass, in order. The run only counts when the replay fails.
             </p>
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <ol className="mt-12 border-t border-[#c6bba1]">
             {STEPS.map((step, index) => (
-              <div key={step.title} className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-                <div className="flex items-center justify-between">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 ${step.tone}`}>
-                    <step.icon className="h-5 w-5" />
-                  </span>
-                  <span className="text-xs font-medium text-zinc-600">0{index + 1}</span>
+              <li
+                key={step.title}
+                className="grid gap-x-8 gap-y-2 border-b border-[#c6bba1] py-7 sm:grid-cols-[64px_1fr_auto] sm:items-baseline"
+              >
+                <span className="font-mono text-[13px] text-ink-dim">0{index + 1}</span>
+                <div>
+                  <h3 className="font-serif text-[26px] leading-snug">{step.title}</h3>
+                  <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-dim">{step.body}</p>
                 </div>
-                <h3 className="mt-4 text-base font-medium text-zinc-100">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{step.body}</p>
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-dim">{step.actor}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="proof" className="scroll-mt-14 border-b border-line">
+        <div className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">Under the hood</p>
+              <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-[-0.01em] text-bone sm:text-5xl">
+                The victim is a real app. So is the fix.
+              </h2>
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-bone-dim">
+                The attacker talks to a real FastAPI service over HTTP. The defender edits the real source file,
+                runs real tests, and restarts the real process. The only staged thing is the flaw.
+              </p>
+            </div>
+            <div className="flex max-w-sm items-start gap-3 rounded-[6px] border border-sky-500/20 bg-sky-500/5 p-4">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
+              <p className="text-[13px] leading-relaxed text-sky-100/80">
+                The vulnerable app listens only inside the sandbox. Nothing outside it is touched.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-10">
+            <CodeCompare />
+          </div>
+          <p className="mt-4 flex items-start gap-2 font-mono text-[11px] leading-relaxed text-bone-faint">
+            <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            The same endpoint, one line apart. The second version cannot be talked into running SQL.
+          </p>
+
+          <dl className="mt-10 grid gap-x-8 gap-y-0 sm:grid-cols-2 lg:grid-cols-4">
+            {FACTS.map((fact) => (
+              <div key={fact.label} className="border-t border-line py-3.5">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-bone-faint">{fact.label}</dt>
+                <dd className="mt-1.5 text-[13px] leading-snug text-bone-dim">{fact.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
-      <section className="border-t border-zinc-800/70">
-        <div className="mx-auto max-w-6xl px-4 py-16 lg:py-20">
-          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">Under the hood</p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
-                Everything is real, except the target.
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-zinc-400">
-                The agents use the same code, the same tests, and the same deployment loop a small engineering
-                team would. The only pretend part is the victim: a tiny demo app, sealed inside a container.
-              </p>
-              <div className="mt-6 flex items-start gap-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-4">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
-                <p className="text-sm leading-relaxed text-sky-100/80">
-                  The vulnerable app is reachable only by the agents inside the sandbox. No outside system is
-                  ever touched.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {REAL.map((item) => (
-                <div key={item.title} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                  <item.icon className="h-4 w-4 text-zinc-400" />
-                  <h3 className="mt-3 text-sm font-medium text-zinc-100">{item.title}</h3>
-                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">{item.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-t border-zinc-800/70 bg-zinc-950/40">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:flex-row sm:items-center">
+      <section className="border-b border-line bg-coal/40">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-4 py-16 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
-              Ready to watch a match?
-            </h2>
-            <p className="mt-2 text-sm text-zinc-400">
-              Runs start fresh on demand. Results are live — including the ones where the defender loses.
+            <h2 className="font-serif text-4xl leading-none tracking-[-0.01em] text-bone sm:text-5xl">Watch one run.</h2>
+            <p className="mt-3 font-mono text-[12px] text-bone-faint">
+              About 40 seconds when the server is warm. Results are live, including losses.
             </p>
           </div>
           <Link
             href="/arena"
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2.5 text-sm font-semibold text-zinc-900 transition hover:bg-white"
+            className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-5 py-3 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong"
           >
             <Play className="h-4 w-4" />
-            Start watching
+            Enter the arena
           </Link>
         </div>
       </section>
 
-      <footer className="border-t border-zinc-800/70">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-[13px] text-zinc-600 sm:flex-row sm:items-center sm:justify-between">
-          <p>Sentinel Arena — an autonomous red-vs-blue security experiment.</p>
-          <a
-            href="https://github.com/VirenayChauhan/sentinalAI"
-            className="text-zinc-500 transition hover:text-zinc-300"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Source on GitHub
-          </a>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-7 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-baseline gap-2">
+            <span className="font-serif text-[15px] text-bone">Sentinel Arena</span>
+            <span className="font-mono text-[10px] text-bone-faint">autonomous red vs blue</span>
+          </div>
+          <div className="flex items-center gap-5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-bone-faint">
+            <a
+              href="https://github.com/VirenayChauhan/sentinalAI"
+              className="transition hover:text-bone-dim"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Source
+            </a>
+            <span>FastAPI · Next.js · Groq</span>
+          </div>
         </div>
       </footer>
     </main>

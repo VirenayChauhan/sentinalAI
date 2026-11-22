@@ -147,7 +147,7 @@ export function describeAttack(event: WarEvent): Narrative | null {
     return {
       tag: "Recon",
       title: "Read the app's own map",
-      body: "Apps often publish a machine-readable list of every endpoint. The attacker downloaded it to find every door and window.",
+      body: "Apps often publish a machine-readable list of every endpoint. The attacker downloaded it to map every route and parameter.",
       tone: "recon",
       details,
     };
@@ -239,7 +239,7 @@ export function describeDefense(event: WarEvent): Narrative | null {
     return {
       tag: "Detected",
       title: "Confirmed: the attack is real",
-      body: `The request log matched a known pattern — ${threat.toLowerCase()}. Confidence: ${level}.`,
+      body: `The request log matched a known pattern: ${threat.toLowerCase()}. Confidence: ${level}.`,
       tone: "detect",
       details: [
         requestLine(event.request),
@@ -269,7 +269,7 @@ export function describeDefense(event: WarEvent): Narrative | null {
     const verified = Boolean(event.verified);
     return {
       tag: verified ? "Proof" : "Not verified",
-      title: verified ? "Redeployed — the attack is blocked" : "Redeployed — but still vulnerable",
+      title: verified ? "Redeployed: the attack is blocked" : "Redeployed, but still vulnerable",
       body: verified
         ? "The app restarted with the new code and the original attack was replayed. It no longer works."
         : "The app restarted, but replaying the attack still got through. The fix is not enough.",
@@ -311,7 +311,7 @@ export function describeDefense(event: WarEvent): Narrative | null {
       tag: "Detected",
       title: "Attack spotted",
       body: sql
-        ? "The pattern is SQL injection — someone is typing database commands into the search box. The defender now knows which endpoint is being abused."
+        ? "The pattern is SQL injection. Someone is typing database commands into the search box. The defender now knows which endpoint is being abused."
         : "A request matched a known attack pattern. The defender has opened a triage window to confirm it.",
       tone: "detect",
       details: [thought],

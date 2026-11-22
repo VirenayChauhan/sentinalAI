@@ -4,9 +4,9 @@ import { Fragment } from "react";
 import { ArrowRight } from "lucide-react";
 
 const COLORS: Record<string, string> = {
-  idle: "#3f3f46",
+  idle: "#3a362b",
   attacking: "#f43f5e",
-  degraded: "#f59e0b",
+  degraded: "#f2a93b",
   patching: "#eab308",
   secure: "#34d399",
 };
@@ -86,20 +86,20 @@ export default function AttackGraph({
         {stages.map((stage, index) => (
           <Fragment key={stage.label}>
             <div
-              className="min-w-0 flex-1 rounded-xl border bg-zinc-950/70 px-3 py-3"
+              className="min-w-0 flex-1 rounded-[6px] border bg-night/70 px-3 py-3"
               style={{
                 borderColor: stage.color,
-                boxShadow: stage.active ? `0 0 22px -6px ${stage.color}` : undefined,
+                boxShadow: stage.active ? `0 0 22px -8px ${stage.color}` : undefined,
               }}
             >
-              <p className="text-[9px] uppercase tracking-[0.2em]" style={{ color: stage.color }}>
+              <p className="font-mono text-[9px] uppercase tracking-[0.2em]" style={{ color: stage.color }}>
                 {stage.kind}
               </p>
-              <p className="mt-1 truncate text-[13px] font-semibold text-zinc-100">{stage.label}</p>
-              <p className="mt-0.5 truncate text-[10.5px] text-zinc-500">{stage.sub}</p>
+              <p className="mt-1 truncate text-[13px] font-semibold text-bone">{stage.label}</p>
+              <p className="mt-0.5 truncate text-[10.5px] text-bone-faint">{stage.sub}</p>
               {stage.badge ? (
                 <span
-                  className="mt-2 inline-block rounded border px-1.5 py-0.5 text-[9px] uppercase tracking-wider"
+                  className="mt-2 inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider"
                   style={{ borderColor: stage.color, color: stage.color }}
                 >
                   {stage.badge}
@@ -109,7 +109,7 @@ export default function AttackGraph({
               )}
             </div>
             {index < stages.length - 1 ? (
-              <span className="flex shrink-0 items-center text-zinc-600">
+              <span className="flex shrink-0 items-center text-bone-faint">
                 <ArrowRight className="h-4 w-4" />
               </span>
             ) : null}
@@ -121,17 +121,17 @@ export default function AttackGraph({
       <div className="flex w-full flex-col justify-center md:hidden">
         {stages.map((stage, index) => (
           <div key={stage.label}>
-            <div className="flex items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+            <div className="flex items-center gap-2.5 rounded-[5px] border border-line bg-night/70 px-3 py-2">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${stage.active ? "animate-pulse" : ""}`}
                 style={{ background: stage.color }}
               />
-              <span className="text-[12.5px] font-medium text-zinc-200">{stage.label}</span>
-              <span className="ml-auto truncate text-[10.5px] text-zinc-500">
+              <span className="text-[12.5px] font-medium text-bone-dim">{stage.label}</span>
+              <span className="ml-auto truncate font-mono text-[10px] text-bone-faint">
                 {stage.badge ?? stage.sub}
               </span>
             </div>
-            {index < stages.length - 1 ? <div className="ml-[22px] h-2 w-px bg-zinc-800" /> : null}
+            {index < stages.length - 1 ? <div className="ml-[22px] h-2 w-px bg-line" /> : null}
           </div>
         ))}
       </div>

@@ -43,17 +43,17 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+    <div className="rounded-[6px] border border-line bg-coal/70 p-5">
       <div className="flex flex-wrap items-center gap-4">
         {avatar ? (
           <img
             src={avatar}
             alt=""
             referrerPolicy="no-referrer"
-            className="h-16 w-16 rounded-2xl border border-zinc-800 object-cover"
+            className="h-16 w-16 rounded-[6px] border border-line object-cover"
           />
         ) : (
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-xl font-semibold text-zinc-300">
+          <span className="flex h-16 w-16 items-center justify-center rounded-[6px] border border-line bg-night font-serif text-2xl text-bone-dim">
             {name.slice(0, 1).toUpperCase()}
           </span>
         )}
@@ -66,13 +66,13 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
                 onChange={(event) => setValue(event.target.value)}
                 maxLength={48}
                 autoFocus
-                className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-lg font-semibold text-zinc-100 outline-none focus:border-emerald-500/60"
+                className="min-w-0 flex-1 rounded-[5px] border border-line bg-night px-3 py-1.5 font-serif text-[22px] text-bone outline-none focus:border-brand/60"
               />
               <button
                 type="button"
                 onClick={save}
                 disabled={saving}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500 text-emerald-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] bg-brand text-[#181610] transition hover:bg-brand-strong disabled:opacity-60"
                 title="Save name"
               >
                 <Check className="h-4 w-4" />
@@ -84,7 +84,7 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
                   setValue(name);
                   setError(null);
                 }}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-800"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised"
                 title="Cancel"
               >
                 <X className="h-4 w-4" />
@@ -92,12 +92,12 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">{name}</h1>
+              <h2 className="font-serif text-[26px] leading-tight text-bone">{name}</h2>
               {canEdit ? (
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-bone"
                   title="Edit display name"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -105,15 +105,15 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
               ) : null}
             </div>
           )}
-          <p className="mt-0.5 text-sm text-zinc-500">{email}</p>
-          <p className="text-[12px] text-zinc-600">Member since {joined}</p>
+          <p className="mt-0.5 text-sm text-bone-dim">{email}</p>
+          <p className="font-mono text-[11px] text-bone-faint">Member since {joined}</p>
           {error ? <p className="mt-1 text-[12px] text-rose-400">{error}</p> : null}
         </div>
 
         <form action="/auth/signout" method="post">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3.5 py-2 text-sm text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
+            className="inline-flex items-center gap-2 rounded-[5px] border border-line px-3.5 py-2 text-sm text-bone-dim transition hover:border-bone-faint hover:text-bone"
           >
             <LogOut className="h-4 w-4" />
             Sign out

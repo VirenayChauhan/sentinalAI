@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, CircleMinus, ShieldCheck, Skull } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Skull } from "lucide-react";
 import type { SimResult } from "@/lib/types";
 
 export default function ResultBanner({
@@ -17,57 +17,61 @@ export default function ResultBanner({
   const isRed = result.winner === "red";
 
   const shell = isBlue
-    ? "border-emerald-500/30 bg-emerald-500/5"
+    ? "border-emerald-500/30 bg-emerald-500/[0.04]"
     : isRed
-      ? "border-rose-500/30 bg-rose-500/5"
-      : "border-zinc-700 bg-zinc-900/40";
+      ? "border-rose-500/30 bg-rose-500/[0.04]"
+      : "border-line bg-coal/60";
 
-  const iconTone = isBlue ? "text-emerald-300" : isRed ? "text-rose-300" : "text-zinc-400";
+  const stampTone = isBlue ? "text-emerald-300" : isRed ? "text-rose-300" : "text-bone-dim";
   const headline = isBlue ? "The defender won" : isRed ? "The attacker won" : "No clear winner";
 
   return (
-    <div className={`mt-4 rounded-2xl border p-4 sm:p-5 ${shell}`}>
-      <div className="flex flex-wrap items-start gap-4">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 ${iconTone}`}>
-          {isBlue ? <ShieldCheck className="h-5 w-5" /> : isRed ? <Skull className="h-5 w-5" /> : <CircleMinus className="h-5 w-5" />}
+    <div className={`mt-5 rounded-[6px] border p-4 sm:p-5 ${shell}`}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+        <span className={`stamp hidden shrink-0 sm:inline-flex ${stampTone}`}>
+          {isBlue ? <ShieldCheck className="h-3.5 w-3.5" /> : isRed ? <Skull className="h-3.5 w-3.5" /> : null}
+          {isBlue ? "defender wins" : isRed ? "attacker wins" : "no verdict"}
         </span>
 
         <div className="min-w-[240px] flex-1">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-zinc-500">Result</p>
-          <p className="mt-1 text-lg font-semibold text-zinc-50">{headline}</p>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-400">{result.summary}</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-bone-faint">Match result</p>
+          <p className="mt-1 font-serif text-[24px] leading-tight text-bone">{headline}</p>
+          <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-bone-dim">{result.summary}</p>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${
+              className={`rounded-[3px] border px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] ${
                 result.breach ? "border-rose-500/40 text-rose-300" : "border-emerald-500/40 text-emerald-300"
               }`}
             >
-              {result.breach ? `Break-in at ${result.breach_at_s}s` : "No break-in"}
+              {result.breach ? `break-in at ${result.breach_at_s}s` : "no break-in"}
             </span>
             <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${
+              className={`rounded-[3px] border px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] ${
                 result.remediated ? "border-emerald-500/40 text-emerald-300" : "border-rose-500/40 text-rose-300"
               }`}
             >
-              {result.remediated ? `Fix verified at ${result.remediated_in_s}s` : "Fix not verified"}
+              {result.remediated ? `fix verified at ${result.remediated_in_s}s` : "fix not verified"}
             </span>
             {result.breach ? (
-              <span className="rounded-full border border-rose-500/30 px-2 py-0.5 text-[11px] text-rose-300/80">
-                Secret recovered
+              <span className="rounded-[3px] border border-rose-500/30 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-rose-300/80">
+                secret recovered
               </span>
             ) : null}
           </div>
         </div>
 
         {saved ? (
-          <span className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+          <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Saved to your profile
+            Saved to profile
           </span>
         ) : canSave ? (
-          <Link href="/login?next=/arena" className="text-[11px] text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">
-            Sign in to save this result
+          <Link
+            href="/login?next=/arena"
+            className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-bone-faint underline-offset-2 hover:text-bone-dim hover:underline"
+          >
+            Sign in to save
           </Link>
         ) : null}
       </div>
