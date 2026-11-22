@@ -1,4 +1,4 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
@@ -40,8 +40,14 @@ def events(limit: int = 200):
 
 
 @app.post("/api/simulation/start")
-async def start():
-    return await simulation.start()
+async def start(request: Request):
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    hard = body.get("hard_mode") if isinstance(body, dict) else None
+    return await simulation.start(hard_mode=bool(hard) if hard is not None else None)
 
 
 @app.post("/api/simulation/reset")

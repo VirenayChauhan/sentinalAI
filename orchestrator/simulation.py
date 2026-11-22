@@ -17,6 +17,7 @@ class Simulation:
         self.result: dict | None = None
         self.run_id: str | None = None
         self.started_at: float | None = None
+        self.hard_mode = False
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
 
@@ -30,13 +31,17 @@ class Simulation:
             "run_id": self.run_id,
             "sandbox_mode": settings.sandbox_mode,
             "llm_mode": self.llm_mode,
+            "hard_mode": self.hard_mode,
             "result": self.result,
         }
 
-    async def start(self) -> dict:
+    async def start(self, hard_mode: bool | None = None) -> dict:
         async with self._lock:
             if self._task and not self._task.done():
                 return {"ok": False, "detail": "simulation already running"}
+            if hard_mode and self.llm_mode != "groq":
+                return {"ok": False, "detail": "Hard mode needs the live model: without it there is no patch at all."}
+            self.hard_mode = bool(hard_mode)
             self.bus.clear()
             self.result = None
             self.run_id = uuid.uuid4().hex[:12]
@@ -71,7 +76,8 @@ class Simulation:
             self.bus.publish({
                 "type": "sim.phase",
                 "phase": "boot",
-                "detail": f"Deploying vulnerable build ({settings.sandbox_mode}).",
+                "detail": f"Deploying vulnerable build ({settings.sandbox_mode})."
+                + (" Hard mode: no safety-net patch." if self.hard_mode else ""),
             })
             await self.sandbox.start()
         except Exception as exc:
@@ -89,7 +95,8 @@ class Simulation:
         red_done = asyncio.Event()
         red_task = asyncio.create_task(RedAgent(self.bus, self.sandbox.base_url).run())
         blue_task = asyncio.create_task(
-            BlueAgent(self.bus, self.sandbox, self.sandbox.log_queue, self.sandbox.base_url, red_done).run()
+            BlueAgent(self.bus, self.sandbox, self.sandbox.log_queue, self.sandbox.base_url, red_done,
+                      hard_mode=self.hard_mode).run()
         )
 
         red_outcome = None
@@ -141,6 +148,7 @@ class Simulation:
             "summary": summary,
             "sandbox_mode": settings.sandbox_mode,
             "llm_mode": self.llm_mode,
+            "hard_mode": self.hard_mode,
         }
         self.status = status
         self.bus.publish({"type": "sim.result", **self.result})

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bug, Cpu, Play, RotateCcw, ShieldCheck, Clock, Wifi, WifiOff } from "lucide-react";
+import { Bug, Cpu, Flame, Play, RotateCcw, ShieldCheck, Clock, Wifi, WifiOff } from "lucide-react";
 import AttackGraph from "@/components/AttackGraph";
 import ChangeCard from "@/components/ChangeCard";
 import LiveLog from "@/components/LiveLog";
@@ -26,6 +26,8 @@ export default function ArenaPage() {
   const { connected, hint, state, events, start, reset } = useWarRoom();
   const { user, configured } = useUser();
   const running = state.status === "running";
+  const [hardMode, setHardMode] = useState(false);
+  const hardModeLocked = state.llm_mode === "scripted";
   const status = STATUS_META[state.status] ?? STATUS_META.idle;
 
   const notice = hint ?? (connected ? null : "Connecting to the arena server. A sleeping free instance can take about a minute to wake.");
@@ -167,13 +169,32 @@ export default function ArenaPage() {
             the flaw, and proves the fix.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] ${status.className}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
             {status.label}
           </span>
           <button
-            onClick={start}
+            type="button"
+            onClick={() => setHardMode((value) => !value)}
+            disabled={running || hardModeLocked}
+            aria-pressed={hardMode}
+            title={
+              hardModeLocked
+                ? "Hard mode needs the live model; the scripted fallback only knows the canned patch."
+                : "No safety-net patch: the defender must write and verify its own fix or lose."
+            }
+            className={`inline-flex items-center gap-2 rounded-[4px] border px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.12em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              hardMode
+                ? "border-rose-500/40 bg-rose-500/[0.08] text-rose-300"
+                : "border-line text-bone-faint hover:border-bone-faint hover:text-bone-dim"
+            }`}
+          >
+            <Flame className="h-3.5 w-3.5" />
+            Hard mode
+          </button>
+          <button
+            onClick={() => start(hardMode)}
             disabled={running || !connected}
             title={connected ? "Start a fresh match" : "Waiting for the arena server"}
             className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-4 py-2 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
@@ -193,6 +214,13 @@ export default function ArenaPage() {
         </div>
       </div>
 
+      {hardMode ? (
+        <p className="mt-3 border-l-2 border-rose-500/40 pl-3 font-mono text-[11.5px] leading-relaxed text-bone-dim">
+          Hard mode: the defender writes its own patch and must prove the replay is blocked. There is no
+          safety-net fix, so the attacker can win.
+        </p>
+      ) : null}
+
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px] text-bone-faint">
         <span className="flex items-center gap-1.5">
           <Clock className="h-3.5 w-3.5" />
@@ -202,6 +230,12 @@ export default function ArenaPage() {
           <Cpu className="h-3.5 w-3.5" />
           {modelLabel}
         </span>
+        {state.hard_mode ? (
+          <span className="flex items-center gap-1.5 text-rose-300">
+            <Flame className="h-3.5 w-3.5" />
+            Hard mode, no safety net
+          </span>
+        ) : null}
         <span className={`flex items-center gap-1.5 ${connected ? "text-emerald-400" : "text-brand"}`}>
           {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
           {connected ? "Connected" : "Connecting"}

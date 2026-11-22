@@ -58,6 +58,11 @@ export default function ResultBanner({
                 secret recovered
               </span>
             ) : null}
+            {result.hard_mode ? (
+              <span className="rounded-[3px] border border-rose-500/30 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-rose-300/80">
+                hard mode, no safety net
+              </span>
+            ) : null}
           </div>
         </div>
 

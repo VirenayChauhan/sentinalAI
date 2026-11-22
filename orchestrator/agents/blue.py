@@ -121,12 +121,14 @@ class BlueOutcome:
 
 
 class BlueAgent:
-    def __init__(self, bus, sandbox, log_queue: asyncio.Queue, base_url: str, red_done: asyncio.Event) -> None:
+    def __init__(self, bus, sandbox, log_queue: asyncio.Queue, base_url: str, red_done: asyncio.Event,
+                 hard_mode: bool = False) -> None:
         self.bus = bus
         self.sandbox = sandbox
         self.log_queue = log_queue
         self.base_url = base_url.rstrip("/")
         self.red_done = red_done
+        self.hard_mode = hard_mode
         self.detector = AnomalyDetector()
         self.use_llm = settings.llm_mode == "groq" and bool(settings.groq_api_key)
         self._llm = GroqLLM(settings.groq_api_key, settings.groq_model) if self.use_llm else None
@@ -201,6 +203,23 @@ class BlueAgent:
         return BlueOutcome(remediated, duration, incident_query, self._attempts)
 
     async def _mitigate(self, incident_query: str | None) -> bool:
+        if self.hard_mode:
+            if self._llm is None:
+                self._emit_status("FAILED", "Hard mode: no model link and no fallback patch. The target stays exposed.")
+                return False
+            try:
+                if await self._llm_mitigation(incident_query):
+                    return True
+                self._emit_status(
+                    "FAILED",
+                    "Model patch did not hold. Hard mode: there is no fallback patch. The target stays exposed.",
+                )
+            except Exception as exc:
+                self._emit_status(
+                    "FAILED",
+                    f"Model link failed ({type(exc).__name__}: {str(exc)[:160]}). Hard mode: no fallback patch.",
+                )
+            return False
         if self._llm is not None:
             try:
                 if await self._llm_mitigation(incident_query):

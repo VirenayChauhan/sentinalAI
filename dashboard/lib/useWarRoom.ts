@@ -22,6 +22,7 @@ export function useWarRoom() {
     run_id: null,
     sandbox_mode: "—",
     llm_mode: "—",
+    hard_mode: false,
     result: null,
   });
   const [events, setEvents] = useState<WarEvent[]>([]);
@@ -42,6 +43,7 @@ export function useWarRoom() {
         run_id: event.run_id ?? prev.run_id,
         sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
         llm_mode: event.llm_mode ?? prev.llm_mode,
+        hard_mode: (event.hard_mode as boolean | undefined) ?? prev.hard_mode,
         result: (event.result as SimResult | null) ?? prev.result,
       }));
     }
@@ -61,6 +63,7 @@ export function useWarRoom() {
           summary: event.summary ?? "",
           sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
           llm_mode: event.llm_mode ?? prev.llm_mode,
+          hard_mode: (event.hard_mode as boolean | undefined) ?? prev.hard_mode,
         },
         status: event.remediated ? "secured" : event.breach ? "compromised" : "timeout",
       }));
@@ -102,34 +105,51 @@ export function useWarRoom() {
     };
   }, [append]);
 
-  const post = useCallback(async (path: string) => {
+  const post = useCallback(async (path: string, body?: unknown) => {
     try {
-      const response = await fetch(`${API_URL}${path}`, { method: "POST" });
-      return response.ok;
+      const response = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        ...(body === undefined
+          ? {}
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      });
+      const data = response.ok ? await response.json().catch(() => null) : null;
+      return {
+        ok: response.ok && data?.ok !== false,
+        detail: typeof data?.detail === "string" ? data.detail : null,
+      };
     } catch {
-      return false;
+      return { ok: false, detail: null };
     }
   }, []);
 
-  const start = useCallback(() => {
-    seen.current.clear();
-    setEvents([]);
-    setState((prev) => ({ ...prev, status: "running", result: null, run_id: null }));
-    void post("/api/simulation/start").then((ok) => {
-      if (ok) {
-        setHint(null);
-        return;
-      }
-      setState((prev) => (prev.status === "running" ? { ...prev, status: "idle" } : prev));
-      setHint("Couldn't reach the arena server. A sleeping free instance can take about a minute to wake. Try again shortly.");
-    });
-  }, [post]);
+  const start = useCallback(
+    (hardMode = false) => {
+      seen.current.clear();
+      setEvents([]);
+      setState((prev) => ({ ...prev, status: "running", result: null, run_id: null, hard_mode: hardMode }));
+      void post("/api/simulation/start", { hard_mode: hardMode }).then(({ ok, detail }) => {
+        if (ok) {
+          setHint(null);
+          return;
+        }
+        setState((prev) =>
+          prev.status === "running" ? { ...prev, status: "idle", hard_mode: false } : prev,
+        );
+        setHint(
+          detail ??
+            "Couldn't reach the arena server. A sleeping free instance can take about a minute to wake. Try again shortly.",
+        );
+      });
+    },
+    [post],
+  );
 
   const reset = useCallback(() => {
     seen.current.clear();
     setEvents([]);
     setState((prev) => ({ ...prev, status: "idle", result: null, run_id: null }));
-    void post("/api/simulation/reset").then((ok) => {
+    void post("/api/simulation/reset").then(({ ok }) => {
       if (!ok) setHint("Couldn't reach the arena server. Starting a new match resets the sandbox anyway.");
     });
   }, [post]);

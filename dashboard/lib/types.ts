@@ -16,6 +16,7 @@ export type SimResult = {
   summary: string;
   sandbox_mode: string;
   llm_mode: string;
+  hard_mode: boolean;
 };
 
 export type SimStatus = "idle" | "running" | "secured" | "compromised" | "timeout" | "error";
@@ -25,5 +26,6 @@ export type SimState = {
   run_id: string | null;
   sandbox_mode: string;
   llm_mode: string;
+  hard_mode: boolean;
   result: SimResult | null;
 };
