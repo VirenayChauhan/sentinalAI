@@ -336,8 +336,21 @@ class BlueAgent:
         return False
 
     async def _execute_tool(self, call, incident_query: str | None) -> tuple[str, bool]:
-        arguments = call.arguments or {}
         self._attempts += 1
+        try:
+            result, verified = await self._run_tool(call, incident_query)
+        except SandboxError as exc:
+            result, verified = f"ERROR: {exc}", False
+        self.bus.publish({
+            "type": "blue.tool",
+            "name": call.name,
+            "ok": not result.startswith("ERROR"),
+            "detail": result[:240],
+        })
+        return result, verified
+
+    async def _run_tool(self, call, incident_query: str | None) -> tuple[str, bool]:
+        arguments = call.arguments or {}
         try:
             if call.name == "list_files":
                 return json.dumps(self.sandbox.list_source()), False
