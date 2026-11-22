@@ -134,6 +134,7 @@ class BlueAgent:
         self._llm = GroqLLM(settings.groq_api_key, settings.groq_model) if self.use_llm else None
         self._recent: Deque[dict] = deque(maxlen=25)
         self._tests_passed_since_edit = False
+        self._edit_applied = False
         self._attempts = 0
 
     async def run(self) -> BlueOutcome:
@@ -289,7 +290,8 @@ class BlueAgent:
                 f"```python\n{excerpt}\n```"
             )},
         ]
-        for _ in range(10):
+        max_turns = 16 if self.hard_mode else 10
+        for turn_no in range(max_turns):
             reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
             turn = dict(reply.assistant_message)
             if not turn["content"]:
@@ -307,6 +309,15 @@ class BlueAgent:
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result[:4000]})
                 if verified:
                     return True
+            if self.hard_mode and not self._edit_applied and turn_no in (2, 5):
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "You already have the exact vulnerable snippet in the first message. Stop re-reading "
+                        "the file: call replace_text with that snippet and a parameterized replacement, then "
+                        "run_tests, then deploy."
+                    ),
+                })
         return False
 
     async def _execute_tool(self, call, incident_query: str | None) -> tuple[str, bool]:
@@ -350,6 +361,7 @@ class BlueAgent:
             return False
         updated = content.replace(old, new, 1)
         self.sandbox.write_source(path, updated)
+        self._edit_applied = True
         self.bus.publish({"type": "blue.diff", "file": path, "diff": unified_diff(path, content, updated),
                           "summary": summary})
         self._tests_passed_since_edit = False
