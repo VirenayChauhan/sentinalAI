@@ -38,7 +38,7 @@ RULES
 - Call run_tests after every edit. If tests fail, inspect the output and repair your patch.
 - Never delete endpoints, never weaken tests, never hardcode the flag.
 - Keep the patch minimal. Parameterize SQL, add ownership checks, validate input.
-"""
+- The only available tools are list_files, read_file, replace_text, run_tests and deploy. Never call any other tool name."""
 
 BLUE_TOOLS = [
     {
@@ -292,7 +292,22 @@ class BlueAgent:
         ]
         max_turns = 16 if self.hard_mode else 10
         for turn_no in range(max_turns):
-            reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
+            try:
+                reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
+            except (asyncio.TimeoutError, TimeoutError):
+                raise
+            except Exception as exc:
+                # Groq rejects the whole request when the model invents a tool name.
+                # Correct it and keep going instead of abandoning the response.
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"Your last tool call was rejected: {str(exc)[:180]}. "
+                        "Use only these tools: list_files, read_file, replace_text, run_tests, deploy."
+                    ),
+                })
+                await asyncio.sleep(1.0)
+                continue
             turn = dict(reply.assistant_message)
             if not turn["content"]:
                 turn["content"] = reply.reasoning[:400]
