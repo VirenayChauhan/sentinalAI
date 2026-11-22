@@ -1,4 +1,7 @@
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+
+import os
+
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
@@ -26,6 +29,7 @@ def health():
         "status": "ok",
         "sandbox_mode": settings.sandbox_mode,
         "llm_mode": simulation.llm_mode,
+        "commit": os.environ.get("RENDER_GIT_COMMIT", "dev")[:7],
     }
 
 
