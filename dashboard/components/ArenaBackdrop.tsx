@@ -45,7 +45,8 @@ const PALETTE = {
   },
 } as const;
 
-const LINK_DIST = 164;
+const LINK_DIST = 178;
+const FAR_DIST = 300;
 const POINTER_DIST = 180;
 
 export default function ArenaBackdrop({
@@ -118,7 +119,7 @@ export default function ArenaBackdrop({
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = Math.max(24, Math.min(72, Math.round((width * height) / 21000)));
+      const count = Math.max(30, Math.min(96, Math.round((width * height) / 13500)));
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -170,15 +171,6 @@ export default function ArenaBackdrop({
       ctx.fillStyle = sweep;
       ctx.fillRect(0, sweepY - 46, width, 92);
 
-      // Pointer glow, under the network.
-      if (pointer.active) {
-        const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 200);
-        halo.addColorStop(0, `rgba(${p.accent},${th === "dark" ? 0.09 : 0.12})`);
-        halo.addColorStop(1, `rgba(${p.accent},0)`);
-        ctx.fillStyle = halo;
-        ctx.fillRect(pointer.x - 200, pointer.y - 200, 400, 400);
-      }
-
       // Move nodes.
       for (const n of nodes) {
         n.x += n.vx * dt * 0.06 * motion;
@@ -199,18 +191,29 @@ export default function ArenaBackdrop({
         if (n.y > height + 24) n.y = -24;
       }
 
-      // Constellation links.
+      // Constellation links, plus faint long-haul spans that fill the gaps.
       ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(${p.link},${p.linkAlpha * 0.3})`;
+      ctx.beginPath();
       for (let i = 0; i < nodes.length; i += 1) {
         for (let j = i + 1; j < nodes.length; j += 1) {
           const a = nodes[i];
           const b = nodes[j];
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          const d = Math.hypot(dx, dy);
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d <= LINK_DIST || d > FAR_DIST) continue;
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+      }
+      ctx.stroke();
+
+      for (let i = 0; i < nodes.length; i += 1) {
+        for (let j = i + 1; j < nodes.length; j += 1) {
+          const a = nodes[i];
+          const b = nodes[j];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d > LINK_DIST) continue;
-          const alpha = (1 - d / LINK_DIST) * p.linkAlpha;
-          ctx.strokeStyle = `rgba(${p.link},${alpha})`;
+          ctx.strokeStyle = `rgba(${p.link},${(1 - d / LINK_DIST) * p.linkAlpha})`;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
