@@ -52,7 +52,7 @@ function LoginCard() {
   };
 
   return (
-    <div className="rounded-[8px] border border-[#c6bba1] bg-paper p-8 text-ink shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)]">
+    <div className="rounded-[8px] border border-[#c6bba1] bg-paper p-8 text-ink shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)] max-sm:p-6">
       <div className="flex items-start justify-between">
         <span className="flex h-11 w-11 items-center justify-center rounded-[5px] border border-ink/15 bg-ink">
           <ShieldCheck className="h-5 w-5 text-brand" />
@@ -97,12 +97,12 @@ function LoginCard() {
         We store your name, avatar and the results of matches you run. Nothing else. You can sign out any time.
       </p>
 
-      <div className="mt-6 flex items-center justify-between border-t border-[#c6bba1] pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em]">
-        <Link href="/" className="flex items-center gap-1.5 text-ink-dim transition hover:text-ink">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#c6bba1] pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em]">
+        <Link href="/" className="flex items-center gap-1.5 text-ink-dim transition hover:text-ink max-sm:py-2">
           <ArrowLeft className="h-3.5 w-3.5" />
           Back home
         </Link>
-        <Link href="/arena" className="text-ink-dim transition hover:text-ink">
+        <Link href="/arena" className="text-ink-dim transition hover:text-ink max-sm:inline-block max-sm:py-2">
           Watch without an account
         </Link>
       </div>

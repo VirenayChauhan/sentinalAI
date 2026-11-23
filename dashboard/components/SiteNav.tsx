@@ -88,7 +88,7 @@ export default function SiteNav() {
           ) : pathname === "/login" ? null : (
             <Link
               href="/login"
-              className="rounded-[5px] border border-line px-3.5 py-1.5 text-[13px] font-medium text-bone transition hover:border-bone-faint"
+              className="rounded-[5px] border border-line px-3.5 py-1.5 text-[13px] font-medium text-bone transition hover:border-bone-faint max-sm:py-2.5"
             >
               Sign in
             </Link>
@@ -96,7 +96,7 @@ export default function SiteNav() {
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
-            className="flex h-8 w-8 items-center justify-center rounded-[4px] text-bone-dim md:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-[4px] text-bone-dim max-sm:-mr-1 max-sm:h-10 max-sm:w-10 md:hidden"
             aria-label="Toggle navigation"
           >
             {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -112,7 +112,7 @@ export default function SiteNav() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim hover:bg-coal"
+                className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim hover:bg-coal max-sm:py-3"
               >
                 {link.label}
               </Link>
@@ -122,14 +122,14 @@ export default function SiteNav() {
                 <Link
                   href="/profile"
                   onClick={() => setOpen(false)}
-                  className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim hover:bg-coal"
+                  className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim hover:bg-coal max-sm:py-3"
                 >
                   Your profile
                 </Link>
                 <form action="/auth/signout" method="post">
                   <button
                     type="submit"
-                    className="w-full rounded-[4px] px-2 py-2 text-left font-mono text-[11px] uppercase tracking-[0.16em] text-bone-faint hover:bg-coal"
+                    className="w-full rounded-[4px] px-2 py-2 text-left font-mono text-[11px] uppercase tracking-[0.16em] text-bone-faint hover:bg-coal max-sm:py-3"
                   >
                     Sign out
                   </button>
@@ -139,7 +139,7 @@ export default function SiteNav() {
               <Link
                 href="/login"
                 onClick={() => setOpen(false)}
-                className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-brand hover:bg-coal"
+                className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-brand hover:bg-coal max-sm:py-3"
               >
                 Sign in
               </Link>

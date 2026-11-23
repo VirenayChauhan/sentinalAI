@@ -31,7 +31,7 @@ export default function LiveLog({ logs }: { logs: WarEvent[] }) {
               <div key={event.id} className="flex items-center gap-2 whitespace-nowrap border-b border-line/40 py-1 last:border-0">
                 <span className="text-bone-faint">{String(parsed.ts ?? "").slice(11, 19)}</span>
                 <span className="text-bone-dim">{parsed.method}</span>
-                <span className="truncate text-bone-faint">
+                <span className="min-w-0 truncate text-bone-faint">
                   {parsed.path}
                   {parsed.query ? `?${parsed.query}` : ""}
                 </span>

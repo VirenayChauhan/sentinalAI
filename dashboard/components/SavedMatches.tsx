@@ -141,7 +141,7 @@ export default function SavedMatches({
                     key={item.id}
                     type="button"
                     onClick={() => setFilter(item.id)}
-                    className={`rounded-[3px] px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] transition ${
+                    className={`rounded-[3px] px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] transition max-sm:py-2 ${
                       filter === item.id ? "bg-raised text-bone" : "text-bone-faint hover:text-bone-dim"
                     }`}
                   >
@@ -155,14 +155,14 @@ export default function SavedMatches({
                     type="button"
                     onClick={clearAll}
                     disabled={busy}
-                    className="rounded-[4px] border border-rose-500/40 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
+                    className="rounded-[4px] border border-rose-500/40 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60 max-sm:py-2"
                   >
                     Delete all {runs.length}?
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmClear(false)}
-                    className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-bone-dim"
+                    className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-bone-dim max-sm:py-2"
                   >
                     Cancel
                   </button>
@@ -171,7 +171,7 @@ export default function SavedMatches({
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}
-                  className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-rose-300"
+                  className="rounded-[4px] px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-bone-faint transition hover:text-rose-300 max-sm:py-2"
                 >
                   Clear history
                 </button>
@@ -227,14 +227,14 @@ export default function SavedMatches({
                           type="button"
                           onClick={() => removeOne(run.id)}
                           disabled={busy}
-                          className="rounded-[4px] border border-rose-500/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60"
+                          className="rounded-[4px] border border-rose-500/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-60 max-sm:px-2.5 max-sm:py-1.5"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(null)}
-                          className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-bone-faint transition hover:text-bone-dim"
+                          className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-bone-faint transition hover:text-bone-dim max-sm:px-2 max-sm:py-1.5"
                         >
                           Cancel
                         </button>
@@ -244,7 +244,7 @@ export default function SavedMatches({
                         type="button"
                         onClick={() => setConfirmDelete(run.id)}
                         title="Delete this match"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-rose-300"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-rose-300 max-sm:-mr-1.5 max-sm:h-9 max-sm:w-9"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

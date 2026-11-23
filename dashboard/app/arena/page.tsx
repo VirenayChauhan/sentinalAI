@@ -184,7 +184,7 @@ export default function ArenaPage() {
                 ? "Hard mode needs the live model; the scripted fallback only knows the canned patch."
                 : "No safety-net patch: the defender must write and verify its own fix or lose."
             }
-            className={`inline-flex items-center gap-2 rounded-[4px] border px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.12em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`inline-flex items-center gap-2 rounded-[4px] border px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.12em] transition disabled:cursor-not-allowed disabled:opacity-40 max-sm:py-2.5 ${
               hardMode
                 ? "border-rose-500/40 bg-rose-500/[0.08] text-rose-300"
                 : "border-line text-bone-faint hover:border-bone-faint hover:text-bone-dim"
@@ -197,7 +197,7 @@ export default function ArenaPage() {
             onClick={() => start(hardMode)}
             disabled={running || !connected}
             title={connected ? "Start a fresh match" : "Waiting for the arena server"}
-            className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-4 py-2 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-4 py-2 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40 max-sm:w-full max-sm:justify-center max-sm:py-2.5"
           >
             <Play className="h-4 w-4" />
             {running ? "Match running…" : "Start a match"}
@@ -206,7 +206,7 @@ export default function ArenaPage() {
             onClick={reset}
             disabled={state.status === "idle"}
             title="Stop the match and reset the sandbox"
-            className="inline-flex items-center gap-2 rounded-[5px] border border-line px-3.5 py-2 text-sm text-bone-dim transition hover:border-bone-faint hover:text-bone disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-[5px] border border-line px-3.5 py-2 text-sm text-bone-dim transition hover:border-bone-faint hover:text-bone disabled:cursor-not-allowed disabled:opacity-40 max-sm:w-full max-sm:justify-center max-sm:py-2.5"
           >
             <RotateCcw className="h-4 w-4" />
             Reset
@@ -241,7 +241,7 @@ export default function ArenaPage() {
           {connected ? "Connected" : "Connecting"}
         </span>
         {guest ? (
-          <Link href="/login?next=/arena" className="text-bone-faint underline-offset-2 hover:text-bone-dim hover:underline">
+          <Link href="/login?next=/arena" className="text-bone-faint underline-offset-2 hover:text-bone-dim hover:underline max-sm:inline-block max-sm:py-1.5">
             Watching as a guest. Sign in to save your matches.
           </Link>
         ) : null}

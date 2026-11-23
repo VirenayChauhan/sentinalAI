@@ -84,7 +84,7 @@ export default function NarrativeFeed({
           items.map((item) => {
             const tone = TONE[item.tone];
             return (
-              <article key={item.id} className="relative overflow-hidden rounded-[6px] border border-line bg-night/50 p-3.5 pl-4">
+              <article key={item.id} className="relative shrink-0 overflow-hidden rounded-[6px] border border-line bg-night/50 p-3.5 pl-4">
                 <span className={`absolute inset-y-3 left-0 w-[2px] ${tone.bar}`} />
                 <div className="flex items-center gap-1.5">
                   <span className={`font-mono text-[9.5px] font-semibold uppercase tracking-[0.18em] ${tone.text}`}>

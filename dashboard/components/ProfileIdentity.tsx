@@ -72,7 +72,7 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
                 type="button"
                 onClick={save}
                 disabled={saving}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] bg-brand text-[#181610] transition hover:bg-brand-strong disabled:opacity-60"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] bg-brand text-[#181610] transition hover:bg-brand-strong disabled:opacity-60 max-sm:h-9 max-sm:w-9"
                 title="Save name"
               >
                 <Check className="h-4 w-4" />
@@ -84,7 +84,7 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
                   setValue(name);
                   setError(null);
                 }}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised max-sm:h-9 max-sm:w-9"
                 title="Cancel"
               >
                 <X className="h-4 w-4" />
@@ -97,7 +97,7 @@ export default function ProfileIdentity({ name, email, avatar, joined, canEdit }
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-bone"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-bone-faint transition hover:bg-raised hover:text-bone max-sm:h-9 max-sm:w-9"
                   title="Edit display name"
                 >
                   <Pencil className="h-3.5 w-3.5" />
