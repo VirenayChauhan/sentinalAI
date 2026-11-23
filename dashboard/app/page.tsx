@@ -135,7 +135,7 @@ export default function LandingPage() {
               </Link>
             </div>
             <p className="mt-5 font-mono text-[11.5px] text-bone-faint">
-              No account to watch. Sign in to keep a record of your matches.
+              Sign in with Google to watch. Every match is kept on your profile.
             </p>
           </div>
 
@@ -238,24 +238,6 @@ export default function LandingPage() {
               </div>
             ))}
           </dl>
-        </div>
-      </section>
-
-      <section className="border-b border-line bg-coal/40">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-4 py-16 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-serif text-4xl leading-none tracking-[-0.01em] text-bone sm:text-5xl">Watch one run.</h2>
-            <p className="mt-3 font-mono text-[12px] text-bone-faint">
-              About 40 seconds when the server is warm. Results are live, including losses.
-            </p>
-          </div>
-          <Link
-            href="/arena"
-            className="inline-flex items-center gap-2 rounded-[5px] bg-brand px-5 py-3 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong"
-          >
-            <Play className="h-4 w-4" />
-            Enter the arena
-          </Link>
         </div>
       </section>
 

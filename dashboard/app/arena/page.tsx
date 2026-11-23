@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bug, Cpu, Flame, Play, RotateCcw, ShieldCheck, Clock, Wifi, WifiOff } from "lucide-react";
+import { ArrowRight, Bug, Cpu, Flame, Play, RotateCcw, ShieldCheck, Clock, Wifi, WifiOff } from "lucide-react";
 import AttackGraph from "@/components/AttackGraph";
 import ChangeCard from "@/components/ChangeCard";
 import LiveLog from "@/components/LiveLog";
@@ -23,8 +24,44 @@ const STATUS_META: Record<string, { label: string; className: string; dot: strin
 };
 
 export default function ArenaPage() {
+  const { user, loading, configured } = useUser();
+  const router = useRouter();
+  const denied = configured && !user;
+
+  useEffect(() => {
+    if (!loading && denied) router.replace("/login?next=/arena");
+  }, [loading, denied, router]);
+
+  if (loading || denied) {
+    return (
+      <main className="mx-auto flex w-full max-w-6xl items-center justify-center px-4 py-24">
+        <div className="w-full max-w-sm rounded-[6px] border border-line bg-coal/70 px-6 py-10 text-center">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-bone-faint">
+            {loading ? "Checking your session" : "Sign-in required"}
+          </p>
+          <p className="mt-2 text-sm text-bone-dim">
+            {loading ? "One moment." : "The arena is for signed-in players. Taking you to the sign-in page."}
+          </p>
+          {denied ? (
+            <Link
+              href="/login?next=/arena"
+              className="mt-5 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand transition hover:text-brand-strong"
+            >
+              Sign in
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
+        </div>
+      </main>
+    );
+  }
+
+  return <ArenaRoom />;
+}
+
+function ArenaRoom() {
   const { connected, hint, state, events, start, reset } = useWarRoom();
-  const { user, configured } = useUser();
+  const { user } = useUser();
   const running = state.status === "running";
   const [hardMode, setHardMode] = useState(false);
   const hardModeLocked = state.llm_mode === "scripted";
@@ -151,7 +188,6 @@ export default function ArenaPage() {
       : state.llm_mode === "scripted"
         ? "Scripted fallback"
         : "Warming up";
-  const guest = configured && !user;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-8">
@@ -240,11 +276,6 @@ export default function ArenaPage() {
           {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
           {connected ? "Connected" : "Connecting"}
         </span>
-        {guest ? (
-          <Link href="/login?next=/arena" className="text-bone-faint underline-offset-2 hover:text-bone-dim hover:underline max-sm:inline-block max-sm:py-1.5">
-            Watching as a guest. Sign in to save your matches.
-          </Link>
-        ) : null}
         {saveState === "failed" ? (
           <span className="text-rose-400">Could not save this result to your profile.</span>
         ) : null}
@@ -256,7 +287,7 @@ export default function ArenaPage() {
         </div>
       ) : null}
 
-      {state.result ? <ResultBanner result={state.result} saved={saveState === "saved"} canSave={guest} /> : null}
+      {state.result ? <ResultBanner result={state.result} saved={saveState === "saved"} /> : null}
 
       <div className="panel scanlines relative mt-5 h-[260px] overflow-hidden sm:h-[300px]">
         <div className="pointer-events-none absolute left-4 top-3 z-10 font-mono text-[10px] uppercase tracking-[0.18em] text-bone-faint">

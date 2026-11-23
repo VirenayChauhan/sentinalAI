@@ -62,8 +62,8 @@ function LoginCard() {
 
       <h1 className="mt-7 font-serif text-[32px] leading-[1.08] tracking-[-0.01em]">Keep score of the match.</h1>
       <p className="mt-3 text-[14px] leading-relaxed text-ink-dim">
-        Watching is free and needs no account. Sign in to save each result to your profile and see how the
-        attacker and defender have traded wins.
+        Sign in to watch matches. Every result is saved to your profile, so you can see how the attacker and
+        defender have traded wins.
       </p>
 
       {supabaseConfigured ? (
@@ -97,13 +97,13 @@ function LoginCard() {
         We store your name, avatar and the results of matches you run. Nothing else. You can sign out any time.
       </p>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#c6bba1] pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em]">
-        <Link href="/" className="flex items-center gap-1.5 text-ink-dim transition hover:text-ink max-sm:py-2">
+      <div className="mt-6 border-t border-[#c6bba1] pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em]">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-ink-dim transition hover:text-ink max-sm:py-2"
+        >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back home
-        </Link>
-        <Link href="/arena" className="text-ink-dim transition hover:text-ink max-sm:inline-block max-sm:py-2">
-          Watch without an account
         </Link>
       </div>
     </div>
@@ -120,7 +120,7 @@ export default function LoginPage() {
           <LoginCard />
         </Suspense>
         <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-bone-faint">
-          Signing in is optional
+          Your matches stay on your profile
         </p>
       </div>
     </main>

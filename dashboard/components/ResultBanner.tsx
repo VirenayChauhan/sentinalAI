@@ -1,17 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { CheckCircle2, ShieldCheck, Skull } from "lucide-react";
 import type { SimResult } from "@/lib/types";
 
 export default function ResultBanner({
   result,
   saved,
-  canSave,
 }: {
   result: SimResult;
   saved?: boolean;
-  canSave?: boolean;
 }) {
   const isBlue = result.winner === "blue";
   const isRed = result.winner === "red";
@@ -71,13 +68,6 @@ export default function ResultBanner({
             <CheckCircle2 className="h-3.5 w-3.5" />
             Saved to profile
           </span>
-        ) : canSave ? (
-          <Link
-            href="/login?next=/arena"
-            className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-bone-faint underline-offset-2 hover:text-bone-dim hover:underline"
-          >
-            Sign in to save
-          </Link>
         ) : null}
       </div>
     </div>
