@@ -5,14 +5,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        night: "#0b0b09",
-        coal: "#131310",
-        raised: "#191913",
-        line: "#2b2921",
+        night: "rgb(var(--night) / <alpha-value>)",
+        coal: "rgb(var(--coal) / <alpha-value>)",
+        raised: "rgb(var(--raised) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
         bone: {
-          DEFAULT: "#ede7d8",
-          dim: "#b7af9c",
-          faint: "#867f6d",
+          DEFAULT: "rgb(var(--bone) / <alpha-value>)",
+          dim: "rgb(var(--bone-dim) / <alpha-value>)",
+          faint: "rgb(var(--bone-faint) / <alpha-value>)",
         },
         paper: {
           DEFAULT: "#ece4d3",
@@ -23,8 +23,33 @@ const config: Config = {
           dim: "#57503f",
         },
         brand: {
-          DEFAULT: "#f2a93b",
-          strong: "#ffbd5c",
+          DEFAULT: "rgb(var(--brand) / <alpha-value>)",
+          strong: "rgb(var(--brand-strong) / <alpha-value>)",
+        },
+        emerald: {
+          300: "rgb(var(--ok-soft) / <alpha-value>)",
+          400: "rgb(var(--ok) / <alpha-value>)",
+          500: "rgb(var(--ok-deep) / <alpha-value>)",
+        },
+        rose: {
+          200: "rgb(var(--bad-pale) / <alpha-value>)",
+          300: "rgb(var(--bad-soft) / <alpha-value>)",
+          400: "rgb(var(--bad) / <alpha-value>)",
+          500: "rgb(var(--bad-deep) / <alpha-value>)",
+        },
+        sky: {
+          100: "rgb(var(--sky-pale) / <alpha-value>)",
+          300: "rgb(var(--sky-soft) / <alpha-value>)",
+          400: "rgb(var(--sky) / <alpha-value>)",
+          500: "rgb(var(--sky-deep) / <alpha-value>)",
+        },
+        amber: {
+          300: "rgb(var(--warn-soft) / <alpha-value>)",
+          400: "rgb(var(--warn) / <alpha-value>)",
+        },
+        orange: {
+          300: "rgb(var(--hot-soft) / <alpha-value>)",
+          400: "rgb(var(--hot) / <alpha-value>)",
         },
       },
       fontFamily: {

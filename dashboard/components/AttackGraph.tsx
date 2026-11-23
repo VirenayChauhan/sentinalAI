@@ -3,12 +3,23 @@
 import { Fragment } from "react";
 import { ArrowRight } from "lucide-react";
 
-const COLORS: Record<string, string> = {
-  idle: "#3a362b",
-  attacking: "#f43f5e",
-  degraded: "#f2a93b",
-  patching: "#eab308",
-  secure: "#34d399",
+const COLORS: Record<"dark" | "light", Record<string, string>> = {
+  dark: {
+    idle: "#3a362b",
+    attacking: "#f43f5e",
+    degraded: "#f2a93b",
+    patching: "#eab308",
+    secure: "#34d399",
+    observer: "#38bdf8",
+  },
+  light: {
+    idle: "#b3a684",
+    attacking: "#be123c",
+    degraded: "#b45309",
+    patching: "#a16207",
+    secure: "#047857",
+    observer: "#0284c7",
+  },
 };
 
 const TECHNIQUE_BADGE: Record<string, string> = {
@@ -36,10 +47,13 @@ type Stage = {
 export default function AttackGraph({
   nodeStates,
   technique,
+  theme = "dark",
 }: {
   nodeStates: Record<string, string>;
   technique?: string;
+  theme?: "dark" | "light";
 }) {
+  const palette = COLORS[theme];
   const redState = nodeStates.red ?? "idle";
   const apiState = nodeStates.api ?? "idle";
   const attacking = redState === "attacking";
@@ -50,7 +64,7 @@ export default function AttackGraph({
       label: "The attacker",
       sub: attacking ? "hunting for a way in" : "waiting to start",
       badge: attacking ? TECHNIQUE_BADGE[technique ?? "RECON"] ?? "probing" : null,
-      color: COLORS[redState] ?? COLORS.idle,
+      color: palette[redState] ?? palette.idle,
       active: attacking,
     },
     {
@@ -58,7 +72,7 @@ export default function AttackGraph({
       label: "Traffic log",
       sub: "every request is recorded",
       badge: attacking ? "watching" : null,
-      color: attacking ? "#38bdf8" : COLORS.idle,
+      color: attacking ? palette.observer : palette.idle,
       active: attacking,
     },
     {
@@ -66,7 +80,7 @@ export default function AttackGraph({
       label: "The demo app",
       sub: "user search endpoint",
       badge: API_BADGE[apiState] ?? null,
-      color: COLORS[apiState] ?? COLORS.idle,
+      color: palette[apiState] ?? palette.idle,
       active: apiState === "degraded" || apiState === "patching",
     },
     {
@@ -74,7 +88,7 @@ export default function AttackGraph({
       label: "Private data",
       sub: "users + the secret",
       badge: apiState === "degraded" ? "at risk" : apiState === "secure" ? "protected" : null,
-      color: apiState === "degraded" ? "#f43f5e" : apiState === "secure" ? "#34d399" : COLORS.idle,
+      color: apiState === "degraded" ? palette.attacking : apiState === "secure" ? palette.secure : palette.idle,
       active: apiState === "degraded",
     },
   ];

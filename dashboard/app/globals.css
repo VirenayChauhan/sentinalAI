@@ -4,6 +4,63 @@
 
 :root {
   color-scheme: dark;
+  --night: 11 11 9;
+  --coal: 19 19 16;
+  --raised: 25 25 19;
+  --line: 43 41 33;
+  --bone: 237 231 216;
+  --bone-dim: 183 175 156;
+  --bone-faint: 134 127 109;
+  --brand: 242 169 59;
+  --brand-strong: 255 189 92;
+  --tick: 74 68 51;
+  --scroll: 58 54 43;
+  --ok-soft: 110 231 183;
+  --ok: 52 211 153;
+  --ok-deep: 16 185 129;
+  --bad-pale: 254 205 211;
+  --bad-soft: 253 164 175;
+  --bad: 251 113 133;
+  --bad-deep: 244 63 94;
+  --sky-pale: 224 242 254;
+  --sky-soft: 125 211 252;
+  --sky: 56 189 248;
+  --sky-deep: 14 165 233;
+  --warn-soft: 252 211 77;
+  --warn: 251 191 36;
+  --hot-soft: 253 186 116;
+  --hot: 251 146 60;
+}
+
+/* Arena light mode. Scoped, so every page outside the arena keeps the ink palette. */
+[data-theme="light"] {
+  color-scheme: light;
+  --night: 239 233 219;
+  --coal: 247 242 231;
+  --raised: 232 224 208;
+  --line: 205 195 175;
+  --bone: 26 24 18;
+  --bone-dim: 74 68 55;
+  --bone-faint: 118 109 92;
+  --brand: 180 112 10;
+  --brand-strong: 217 119 6;
+  --tick: 160 146 118;
+  --scroll: 176 163 136;
+  --ok-soft: 6 118 84;
+  --ok: 4 120 87;
+  --ok-deep: 6 95 70;
+  --bad-pale: 136 19 55;
+  --bad-soft: 159 18 57;
+  --bad: 190 18 60;
+  --bad-deep: 190 18 60;
+  --sky-pale: 7 89 133;
+  --sky-soft: 3 105 161;
+  --sky: 2 132 199;
+  --sky-deep: 3 105 161;
+  --warn-soft: 146 64 14;
+  --warn: 180 83 9;
+  --hot-soft: 154 52 18;
+  --hot: 194 65 12;
 }
 
 html,
@@ -12,17 +69,17 @@ body {
 }
 
 body {
-  background-color: #0b0b09;
-  color: #ede7d8;
+  background-color: rgb(var(--night));
+  color: rgb(var(--bone));
 }
 
 ::selection {
-  background: #f2a93b;
+  background: rgb(var(--brand));
   color: #181610;
 }
 
 :focus-visible {
-  outline: 2px solid #f2a93b;
+  outline: 2px solid rgb(var(--brand));
   outline-offset: 2px;
 }
 
@@ -39,16 +96,16 @@ body::after {
 
 .grid-bg {
   background-image:
-    linear-gradient(to right, rgba(237, 231, 216, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(237, 231, 216, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--bone) / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--bone) / 0.05) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 30% 0%, black 30%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse at 30% 0%, black 30%, transparent 75%);
 }
 
 .panel {
-  background: #131310;
-  border: 1px solid #2b2921;
+  background: rgb(var(--coal));
+  border: 1px solid rgb(var(--line));
   border-radius: 8px;
 }
 
@@ -63,7 +120,7 @@ body::after {
   position: absolute;
   width: 9px;
   height: 9px;
-  border-color: #4a4433;
+  border-color: rgb(var(--tick));
   pointer-events: none;
 }
 
@@ -109,8 +166,8 @@ body::after {
   border-radius: 8px;
   background: repeating-linear-gradient(
     0deg,
-    rgba(237, 231, 216, 0.015) 0px,
-    rgba(237, 231, 216, 0.015) 1px,
+    rgb(var(--bone) / 0.015) 0px,
+    rgb(var(--bone) / 0.015) 1px,
     transparent 1px,
     transparent 3px
   );
@@ -122,7 +179,7 @@ body::after {
 }
 
 .soc-scroll::-webkit-scrollbar-thumb {
-  background: #3a362b;
+  background: rgb(var(--scroll));
   border-radius: 0;
 }
 
@@ -133,12 +190,99 @@ body::after {
 .caret::after {
   content: "▊";
   margin-left: 2px;
-  color: #f2a93b;
+  color: rgb(var(--brand));
   animation: blink 1.1s step-end infinite;
 }
 
 @keyframes blink {
   50% {
     opacity: 0;
+  }
+}
+
+/* The start button keeps its full-strength amber even on paper. */
+[data-theme="light"] .ignite {
+  background-color: rgb(242 169 59);
+  color: #181610;
+}
+
+[data-theme="light"] .ignite:hover:not(:disabled) {
+  background-color: rgb(255 189 92);
+}
+
+/* Match ignition: light floods out of the start button, then fades. */
+.light-burst,
+.light-burst-ring {
+  position: absolute;
+  left: var(--bx);
+  top: var(--by);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.02);
+  pointer-events: none;
+}
+
+.light-burst {
+  width: 260vmax;
+  height: 260vmax;
+  background: radial-gradient(
+    circle,
+    rgb(255 253 244 / 0.97) 0%,
+    rgb(250 232 189 / 0.85) 34%,
+    rgb(242 169 59 / 0.35) 55%,
+    rgb(242 169 59 / 0) 72%
+  );
+  animation: light-burst 1.25s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+.light-burst-ring {
+  width: 190vmax;
+  height: 190vmax;
+  border: 1px solid rgb(255 246 220 / 0.7);
+  box-shadow: 0 0 60px rgb(242 169 59 / 0.35);
+  animation: light-burst-ring 1.05s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+[data-theme="light"] .light-burst {
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(255 241 208 / 0.75) 30%,
+    rgb(217 119 6 / 0.28) 55%,
+    rgb(217 119 6 / 0) 72%
+  );
+}
+
+@keyframes light-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.02);
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes light-burst-ring {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light-burst,
+  .light-burst-ring {
+    display: none;
   }
 }
