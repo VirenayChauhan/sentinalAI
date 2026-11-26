@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Bug,
@@ -17,7 +17,7 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import ArenaBackdrop, { type ArenaPulse, type ArenaTheme } from "@/components/ArenaBackdrop";
+import ArenaBackdrop, { type ArenaTheme } from "@/components/ArenaBackdrop";
 import { ArenaThemeProvider, useArenaTheme } from "@/components/ArenaTheme";
 import AttackGraph from "@/components/AttackGraph";
 import ChangeCard from "@/components/ChangeCard";
@@ -109,34 +109,7 @@ function ArenaRoom() {
 
   const elapsedSeconds = running ? elapsed / 1000 : (state.result?.duration_s ?? 0);
 
-  const [ignition, setIgnition] = useState<ArenaPulse | null>(null);
-  const burstTimer = useRef<number | null>(null);
-  const revealTimer = useRef<number | null>(null);
-  const startButtonRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(
-    () => () => {
-      if (burstTimer.current) window.clearTimeout(burstTimer.current);
-      if (revealTimer.current) window.clearTimeout(revealTimer.current);
-    },
-    [],
-  );
-
   const handleStart = () => {
-    const rect = startButtonRef.current?.getBoundingClientRect();
-    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-    const y = rect ? rect.top + rect.height / 2 : 84;
-    setIgnition({ x, y, id: Date.now() });
-    if (burstTimer.current) window.clearTimeout(burstTimer.current);
-    burstTimer.current = window.setTimeout(() => setIgnition(null), 1400);
-
-    if (theme === "dark") {
-      if (revealTimer.current) window.clearTimeout(revealTimer.current);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced) setTheme("light");
-      else revealTimer.current = window.setTimeout(() => setTheme("light"), 260);
-    }
-
     start(hardMode);
   };
 
@@ -244,20 +217,9 @@ function ArenaRoom() {
         ? "Scripted fallback"
         : "Warming up";
 
-  const burstStyle = ignition
-    ? ({ "--bx": `${ignition.x}px`, "--by": `${ignition.y}px` } as CSSProperties)
-    : undefined;
-
   return (
     <>
-      <ArenaBackdrop theme={theme} phase={state.status} pulse={ignition} />
-
-      {ignition ? (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-30">
-          <span className="light-burst" style={burstStyle} />
-          <span className="light-burst-ring" style={burstStyle} />
-        </div>
-      ) : null}
+      <ArenaBackdrop theme={theme} phase={state.status} />
 
       <main data-theme={theme} className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -309,7 +271,6 @@ function ArenaRoom() {
               Hard mode
             </button>
             <button
-              ref={startButtonRef}
               onClick={handleStart}
               disabled={running || !connected}
               title={connected ? "Start a fresh match" : "Waiting for the arena server"}

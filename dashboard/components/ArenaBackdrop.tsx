@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 
 export type ArenaTheme = "dark" | "light";
-export type ArenaPulse = { x: number; y: number; id: number };
 
 type Node = { x: number; y: number; vx: number; vy: number; r: number };
 type Drone = {
@@ -21,9 +20,9 @@ type Ripple = { x: number; y: number; born: number };
 const PALETTE = {
   dark: {
     grid: "237,231,216",
-    gridAlpha: 0.045,
+    gridAlpha: 0.058,
     link: "237,231,216",
-    linkAlpha: 0.12,
+    linkAlpha: 0.155,
     node: "237,231,216",
     nodeAlpha: 0.34,
     accent: "242,169,59",
@@ -32,10 +31,10 @@ const PALETTE = {
     veil: "11,11,9",
   },
   light: {
-    grid: "92,78,54",
-    gridAlpha: 0.09,
-    link: "92,78,54",
-    linkAlpha: 0.15,
+    grid: "74,62,42",
+    gridAlpha: 0.105,
+    link: "74,62,42",
+    linkAlpha: 0.175,
     node: "92,78,54",
     nodeAlpha: 0.4,
     accent: "180,112,10",
@@ -52,11 +51,9 @@ const POINTER_DIST = 180;
 export default function ArenaBackdrop({
   theme,
   phase,
-  pulse,
 }: {
   theme: ArenaTheme;
   phase: string;
-  pulse: ArenaPulse | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef({ theme, phase });
@@ -64,17 +61,6 @@ export default function ArenaBackdrop({
   const ripplesRef = useRef<Ripple[]>([]);
 
   stateRef.current = { theme, phase };
-
-  useEffect(() => {
-    if (!pulse) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const rect = canvas.getBoundingClientRect();
-    const ripples = ripplesRef.current;
-    ripples.push({ x: pulse.x - rect.left, y: pulse.y - rect.top, born: performance.now() });
-    if (ripples.length > 6) ripples.splice(0, ripples.length - 6);
-  }, [pulse]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -125,7 +111,7 @@ export default function ArenaBackdrop({
         y: Math.random() * height,
         vx: (Math.random() - 0.5) * 0.16,
         vy: (Math.random() - 0.5) * 0.16,
-        r: Math.random() < 0.18 ? 2.4 : 1.2,
+        r: Math.random() < 0.18 ? 2.8 : 1.4,
       }));
       drones = Array.from({ length: 3 }, spawnDrone);
     };
