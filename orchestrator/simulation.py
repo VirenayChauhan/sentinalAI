@@ -20,18 +20,23 @@ class Simulation:
         self.hard_mode = False
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
+        self._starts: list[float] = []
 
     @property
     def llm_mode(self) -> str:
         return "groq" if settings.llm_mode == "groq" and settings.groq_api_key else "scripted"
 
     def state(self) -> dict:
+        now = time.time()
+        runs_last_24h = sum(1 for stamp in self._starts if now - stamp < 86400)
         return {
             "status": self.status,
             "run_id": self.run_id,
             "sandbox_mode": settings.sandbox_mode,
             "llm_mode": self.llm_mode,
             "hard_mode": self.hard_mode,
+            "runs_last_24h": runs_last_24h,
+            "run_limit": settings.max_runs_per_day,
             "result": self.result,
         }
 
@@ -41,6 +46,23 @@ class Simulation:
                 return {"ok": False, "detail": "simulation already running"}
             if hard_mode and self.llm_mode != "groq":
                 return {"ok": False, "detail": "Hard mode needs the live model: without it there is no patch at all."}
+            now = time.time()
+            self._starts = [stamp for stamp in self._starts if now - stamp < 86400]
+            if len(self._starts) >= settings.max_runs_per_day:
+                return {
+                    "ok": False,
+                    "detail": (
+                        f"The arena has used its {settings.max_runs_per_day} matches for the last 24 hours. "
+                        "New matches open up as older ones age out."
+                    ),
+                }
+            if self._starts and now - self._starts[-1] < settings.start_cooldown_s:
+                wait = max(1, int(settings.start_cooldown_s - (now - self._starts[-1])) + 1)
+                return {
+                    "ok": False,
+                    "detail": f"Give the arena {wait}s between matches; the free model has a tight per-minute budget.",
+                }
+            self._starts.append(now)
             self.hard_mode = bool(hard_mode)
             self.bus.clear()
             self.result = None

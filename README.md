@@ -78,8 +78,12 @@ To point the dashboard at a different orchestrator, copy `dashboard/.env.example
 | `GROQ_MODEL` | model id | default `openai/gpt-oss-120b` (Llama 3.x was retired from self-serve in 2026) |
 | `TARGET_PORT` | int | target binds here (default 8001) |
 | `BLUE_TRIAGE_DELAY_S` | seconds | Blue holds the incident open before patching (default 2.5), so the full attack chain is observable on fast machines |
+| `MAX_RUNS_PER_DAY` | int | accepted match starts in a rolling 24h across all visitors (default 40); protects the free Groq tier |
+| `START_COOLDOWN_S` | seconds | minimum gap between accepted starts (default 30) |
 
 Without a Groq key the simulation still runs end-to-end using rehearsed agent traces — useful for a demos and CI. With a key, both agents reason live and emit their own tool calls.
+
+The arena server enforces its budget for every caller. Signed-in players also have a dashboard-level budget of 8 saved matches per 24 hours, so one player cannot spend the whole arena quota.
 
 ## How a run works
 

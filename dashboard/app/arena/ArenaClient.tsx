@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sun,
   Clock,
+  Timer,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -37,6 +38,10 @@ const STATUS_META: Record<string, { label: string; className: string; dot: strin
   timeout: { label: "No result", className: "border-line text-bone-faint", dot: "bg-bone-dim" },
   error: { label: "Interrupted", className: "border-rose-500/40 text-rose-300", dot: "bg-rose-400" },
 };
+
+// Per-player budget on top of the arena server's global daily cap. The server
+// enforces the real limit; this keeps one player from spending the whole quota.
+const RUN_LIMIT = 8;
 
 export default function ArenaClient({ initialTheme }: { initialTheme: ArenaTheme }) {
   return (
@@ -110,6 +115,7 @@ function ArenaRoom() {
   const elapsedSeconds = running ? elapsed / 1000 : (state.result?.duration_s ?? 0);
 
   const handleStart = () => {
+    if (quotaBlocked) return;
     start(hardMode);
   };
 
@@ -166,6 +172,7 @@ function ArenaRoom() {
 
   const savedRuns = useRef<Set<string>>(new Set());
   const [saveState, setSaveState] = useState<"idle" | "saved" | "failed">("idle");
+  const [runsUsed, setRunsUsed] = useState<number | null>(null);
 
   useEffect(() => {
     const result = state.result;
@@ -209,6 +216,29 @@ function ArenaRoom() {
   useEffect(() => {
     if (state.status === "running") setSaveState("idle");
   }, [state.status]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !user) {
+      setRunsUsed(null);
+      return;
+    }
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    let active = true;
+    void supabase
+      .from("runs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", since)
+      .then(({ count, error }) => {
+        if (active && !error) setRunsUsed(count ?? 0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, state.result, saveState]);
+
+  const quotaBlocked = runsUsed !== null && runsUsed >= RUN_LIMIT;
 
   const modelLabel =
     state.llm_mode === "groq"
@@ -272,8 +302,14 @@ function ArenaRoom() {
             </button>
             <button
               onClick={handleStart}
-              disabled={running || !connected}
-              title={connected ? "Start a fresh match" : "Waiting for the arena server"}
+              disabled={running || !connected || quotaBlocked}
+              title={
+                quotaBlocked
+                  ? `Daily match limit reached: ${RUN_LIMIT} per player in 24 hours`
+                  : connected
+                    ? "Start a fresh match"
+                    : "Waiting for the arena server"
+              }
               className="ignite inline-flex items-center gap-2 rounded-[5px] bg-brand px-4 py-2 text-sm font-semibold text-[#181610] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40 max-sm:w-full max-sm:justify-center max-sm:py-2.5"
             >
               <Play className="h-4 w-4" />
@@ -317,6 +353,15 @@ function ArenaRoom() {
             {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
             {connected ? "Connected" : "Connecting"}
           </span>
+          {runsUsed !== null ? (
+            <span className="flex items-center gap-1.5" title={`${RUN_LIMIT} matches per player per 24 hours`}>
+              <Timer className="h-3.5 w-3.5" />
+              <span className="tabular-nums">
+                {runsUsed} / {RUN_LIMIT}
+              </span>
+              matches · 24h
+            </span>
+          ) : null}
           {saveState === "failed" ? (
             <span className="text-rose-400">Could not save this result to your profile.</span>
           ) : null}
@@ -325,6 +370,13 @@ function ArenaRoom() {
         {notice ? (
           <div className="mt-4 rounded-[6px] border border-brand/25 bg-brand/[0.06] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-brand">
             {notice}
+          </div>
+        ) : null}
+
+        {quotaBlocked ? (
+          <div className="mt-4 rounded-[6px] border border-brand/25 bg-brand/[0.06] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-brand">
+            You have used all {RUN_LIMIT} matches allowed per player in 24 hours. The oldest slot frees up as earlier
+            matches age out.
           </div>
         ) : null}
 

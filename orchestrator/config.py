@@ -34,6 +34,9 @@ class Settings:
     blue_triage_delay_s: float = float(os.environ.get("BLUE_TRIAGE_DELAY_S", "2.5"))
     blue_timeout_s: int = int(os.environ.get("BLUE_TIMEOUT_S", "210"))
     simulation_timeout_s: int = int(os.environ.get("SIMULATION_TIMEOUT_S", "180"))
+    # Free-tier Groq and the free Render instance cannot absorb unlimited matches.
+    max_runs_per_day: int = int(os.environ.get("MAX_RUNS_PER_DAY", "40"))
+    start_cooldown_s: float = float(os.environ.get("START_COOLDOWN_S", "30"))
 
 
 settings = Settings()

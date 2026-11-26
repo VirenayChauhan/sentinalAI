@@ -21,3 +21,9 @@ services:
         sync: false
       - key: TARGET_PORT
         value: "8001"
+      # Guards the free Groq tier and the free instance: rolling 24h cap on
+      # accepted starts, plus a gap between matches.
+      - key: MAX_RUNS_PER_DAY
+        value: "40"
+      - key: START_COOLDOWN_S
+        value: "30"
