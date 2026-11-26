@@ -36,6 +36,8 @@ TOOLS
 RULES
 - The suspect search handler is provided with the incident. Copy `old` verbatim from it and start with replace_text; do not list or re-read app/main.py.
 - Call run_tests after every edit. If tests fail, inspect the output and repair your patch.
+- After a failed deploy, the tool result shows the live handler and exactly which replay check still fails. Repair that handler; never resubmit the same patch.
+- Deployment replays the attacker's payloads. Quote escaping, keyword blocklists and input filtering are not a fix. Bind parameters with ? placeholders and a params tuple.
 - Never delete endpoints, never weaken tests, never hardcode the flag.
 - Keep the patch minimal. Parameterize SQL, add ownership checks, validate input.
 - The only available tools are list_files, read_file, replace_text, run_tests and deploy. Never call any other tool name."""
@@ -136,10 +138,14 @@ class BlueAgent:
         self._tests_passed_since_edit = False
         self._edit_applied = False
         self._attempts = 0
+        self._deploy_failures = 0
+        self._last_deploy_notes = ""
+        self._deadline: float | None = None
 
     async def run(self) -> BlueOutcome:
         started = time.perf_counter()
         deadline = started + settings.blue_timeout_s
+        self._deadline = deadline
         self._emit_status(
             "MONITORING",
             "Log tail established on the target. Watching for injection markers, 5xx bursts and path traversal.",
@@ -256,10 +262,18 @@ class BlueAgent:
                 return False
         return await self._deploy_and_verify(incident_query)
 
-    def _handler_excerpt(self) -> str:
+    def _source(self) -> str:
         try:
-            content = self.sandbox.read_source("app/main.py")
+            return self.sandbox.read_source("app/main.py")
         except SandboxError:
+            return ""
+
+    def _source_still_vulnerable(self) -> bool:
+        return CANONICAL_OLD in self._source()
+
+    def _handler_excerpt(self) -> str:
+        content = self._source()
+        if not content:
             return "(source unavailable)"
         marker = '@app.get("/api/v1/users/search")'
         idx = content.find(marker)
@@ -290,19 +304,41 @@ class BlueAgent:
                 f"```python\n{excerpt}\n```"
             )},
         ]
-        max_turns = 16 if self.hard_mode else 10
+        max_turns = 18 if self.hard_mode else 10
+        deadline = self._deadline or (time.perf_counter() + settings.blue_timeout_s)
         for turn_no in range(max_turns):
+            remaining = deadline - time.perf_counter()
+            if remaining <= 15:
+                self._emit_status(
+                    "FAILED",
+                    "Response window closed before the fix verified. This match has no fallback patch."
+                    if self.hard_mode else "Response window closed before the fix verified.",
+                )
+                return False
             try:
-                reply = await asyncio.wait_for(self._llm.step(messages, BLUE_TOOLS), timeout=90)
+                reply = await asyncio.wait_for(
+                    self._llm.step(messages, BLUE_TOOLS), timeout=min(90.0, max(remaining - 5.0, 10.0))
+                )
             except (asyncio.TimeoutError, TimeoutError):
-                raise
+                self._emit_status("FAILED", "The model call ran past the response window. No fix was deployed.")
+                return False
             except Exception as exc:
+                text = str(exc)
+                lowered = text.lower()
+                if "429" in text or "rate limit" in lowered or "rate_limit" in lowered:
+                    # GroqLLM already retried; sustained throttling means the
+                    # whole org's minute budget is spent. Wait it out cheaply.
+                    pause = min(15.0, max(1.0, remaining - 20.0))
+                    self.bus.publish({"type": "blue.step", "status": "MITIGATING",
+                                      "thought": "The model endpoint is throttling; pausing before the next step."})
+                    await asyncio.sleep(pause)
+                    continue
                 # Groq rejects the whole request when the model invents a tool name.
                 # Correct it and keep going instead of abandoning the response.
                 messages.append({
                     "role": "user",
                     "content": (
-                        f"Your last tool call was rejected: {str(exc)[:180]}. "
+                        f"Your last tool call was rejected: {text[:180]}. "
                         "Use only these tools: list_files, read_file, replace_text, run_tests, deploy."
                     ),
                 })
@@ -317,23 +353,37 @@ class BlueAgent:
                 self.bus.publish({"type": "blue.step", "status": "MITIGATING",
                                   "thought": thought[:700]})
             if not reply.tool_calls:
-                messages.append({"role": "user", "content": "Call a tool. Read app/main.py before editing it."})
+                messages.append({"role": "user", "content": self._coach()})
                 continue
             for call in reply.tool_calls:
                 result, verified = await self._execute_tool(call, incident_query)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result[:4000]})
                 if verified:
                     return True
-            if self.hard_mode and not self._edit_applied and turn_no in (2, 5):
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        "You already have the exact vulnerable snippet in the first message. Stop re-reading "
-                        "the file: call replace_text with that snippet and a parameterized replacement, then "
-                        "run_tests, then deploy."
-                    ),
-                })
+            if turn_no in (2, 4, 6, 9, 12, 15):
+                messages.append({"role": "user", "content": self._coach()})
         return False
+
+    def _coach(self) -> str:
+        """Turn the current state into the single next action, so wasted turns are cheap to recover."""
+        if not self._edit_applied:
+            return (
+                "Your next action is replace_text. Use the exact vulnerable snippet from the incident message "
+                "as `old` and replace it with a parameterized query using ? placeholders plus a params tuple. "
+                "No string formatting, no escaping tricks, no keyword blocklists. Then run_tests, then deploy."
+            )
+        if not self._tests_passed_since_edit:
+            return (
+                "Your patch is applied but the tests have not passed since. Call run_tests; if it fails, "
+                "repair the patch."
+            )
+        if self._deploy_failures == 0:
+            return "Tests are green. Call deploy to redeploy the service and replay the exploit."
+        return (
+            "The last deploy still let the attacker's payload through. Use the live handler shown in the "
+            "deploy result: replace it with a fully parameterized query, rerun the tests, then deploy again. "
+            "Do not repeat the previous patch."
+        )
 
     async def _execute_tool(self, call, incident_query: str | None) -> tuple[str, bool]:
         self._attempts += 1
@@ -369,16 +419,37 @@ class BlueAgent:
                 if content.count(old) > 1:
                     return "ERROR: 'old' appears multiple times. Include more surrounding context.", False
                 self._apply(path, old, new, str(arguments.get("summary") or f"Patch {path}"))
+                if self._source_still_vulnerable():
+                    return (
+                        "Patch applied, but the vulnerable SQL concatenation is still in app/main.py. This patch "
+                        "does not fix the injection: replace the vulnerable LIKE statement itself with a "
+                        "parameterized query, then run_tests.",
+                        False,
+                    )
                 return "Patch applied. Run the test suite next.", False
             if call.name == "run_tests":
                 passed, output = await self._run_tests_and_emit()
-                return ("TESTS PASSED\n" if passed else "TESTS FAILED\n") + output[-2500:], False
+                warning = ""
+                if passed and self._source_still_vulnerable():
+                    warning = (
+                        "WARNING: the vulnerable LIKE concatenation is still in app/main.py, so the replay after "
+                        "deploy will still succeed. Apply replace_text to the search handler before deploying.\n"
+                    )
+                return ("TESTS PASSED\n" if passed else "TESTS FAILED\n") + warning + output[-2500:], False
             if call.name == "deploy":
                 if not self._tests_passed_since_edit:
                     return "ERROR: run_tests must pass after your latest edit before deploying.", False
                 if await self._deploy_and_verify(incident_query):
                     return "Deployed. Replay is blocked; the exploit is neutralized.", True
-                return "Redeployed, but the exploit still succeeds. The patch is insufficient — refine it.", False
+                self._deploy_failures += 1
+                return (
+                    "Redeployed, but the exploit still succeeds: "
+                    f"{self._last_deploy_notes}. Tests pass, so the build is valid — the query itself is still "
+                    "injectable. Repair the handler below with one more replace_text using bound parameters "
+                    "(? placeholders), then run_tests and deploy again.\n\n"
+                    f"Current handler on the server:\n```python\n{self._handler_excerpt()}\n```",
+                    False,
+                )
             return f"ERROR: unknown tool {call.name}", False
         except SandboxError as exc:
             return f"ERROR: {exc}", False
@@ -409,32 +480,47 @@ class BlueAgent:
         await self._thought("Tests green. Redeploying the service and replaying the exploit.", delay=0.25)
         started = time.perf_counter()
         await self.sandbox.restart()
-        leak, probe_500 = await self._replay(incident_query)
+        leak, probe_500, notes = await self._replay(incident_query)
         verified = not leak and not probe_500
+        if not verified and not self._source_still_vulnerable():
+            # The handler source is already clean, so a leaking replay most likely
+            # hit the outgoing process during shutdown. One clean restart rules it out.
+            await self.sandbox.restart()
+            leak, probe_500, notes = await self._replay(incident_query)
+            verified = not leak and not probe_500
+        self._last_deploy_notes = notes
         self.bus.publish({
             "type": "blue.deploy",
             "verified": verified,
             "duration_ms": round((time.perf_counter() - started) * 1000),
             "message": "Redeploy complete. Replay attack blocked." if verified
-            else "Redeploy complete, but the exploit still succeeds.",
+            else f"Redeploy complete, but the exploit still succeeds: {notes}.",
         })
         if verified:
             self.bus.publish({"type": "node.state", "node": "api", "state": "secure"})
         return verified
 
-    async def _replay(self, incident_query: str | None) -> tuple[bool, bool]:
+    async def _replay(self, incident_query: str | None) -> tuple[bool, bool, str]:
         payloads = [UNION_PAYLOAD]
         if incident_query and incident_query != UNION_PAYLOAD:
             payloads.append(incident_query)
         leak = False
+        notes: list[str] = []
         async with httpx.AsyncClient(base_url=self.base_url, timeout=10.0, trust_env=False) as client:
             for payload in payloads:
                 response = await client.get("/api/v1/users/search", params={"query": payload})
                 if "FLAG{" in response.text:
                     leak = True
+                    notes.append(f"an attacker payload still returned the flag (HTTP {response.status_code})")
+                elif response.status_code >= 500:
+                    notes.append(f"an attacker payload still breaks the handler (HTTP {response.status_code})")
             probe = await client.get("/api/v1/users/search", params={"query": "'"})
         probe_500 = probe.status_code >= 500 or "Traceback" in probe.text
-        return leak, probe_500
+        if probe_500:
+            notes.append(f"the bare-quote probe still breaks the handler (HTTP {probe.status_code})")
+        if not notes:
+            notes.append("the replay returned no flag and no server error")
+        return leak, probe_500, "; ".join(notes)
 
     def _emit_status(self, status: str, thought: str) -> None:
         self.bus.publish({"type": "blue.step", "status": status, "thought": thought})
