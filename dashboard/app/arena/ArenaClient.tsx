@@ -219,7 +219,7 @@ function ArenaRoom() {
 
   return (
     <>
-      <ArenaBackdrop theme={theme} phase={state.status} />
+      <ArenaBackdrop theme={theme} phase={state.status} hostile={hardMode} />
 
       <main data-theme={theme} className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-8">
         <div className="flex flex-wrap items-end justify-between gap-4">

@@ -48,19 +48,27 @@ const LINK_DIST = 178;
 const FAR_DIST = 300;
 const POINTER_DIST = 180;
 
+function mixRgb(a: string, b: string, t: number) {
+  const [ar, ag, ab] = a.split(",").map(Number);
+  const [br, bg, bb] = b.split(",").map(Number);
+  return `${Math.round(ar + (br - ar) * t)},${Math.round(ag + (bg - ag) * t)},${Math.round(ab + (bb - ab) * t)}`;
+}
+
 export default function ArenaBackdrop({
   theme,
   phase,
+  hostile = false,
 }: {
   theme: ArenaTheme;
   phase: string;
+  hostile?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef({ theme, phase });
+  const stateRef = useRef({ theme, phase, hostile });
   const pointerRef = useRef({ x: -999, y: -999, active: false });
   const ripplesRef = useRef<Ripple[]>([]);
 
-  stateRef.current = { theme, phase };
+  stateRef.current = { theme, phase, hostile };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -77,6 +85,7 @@ export default function ArenaBackdrop({
     let last = 0;
     let nodes: Node[] = [];
     let drones: Drone[] = [];
+    let hostileMix = 0;
 
     const spawnDrone = (): Drone => {
       const ax = Math.random() * width;
@@ -118,7 +127,7 @@ export default function ArenaBackdrop({
 
     const draw = (now: number, dt: number) => {
       if (width === 0 || height === 0) return;
-      const { theme: th, phase: currentPhase } = stateRef.current;
+      const { theme: th, phase: currentPhase, hostile } = stateRef.current;
       const p = PALETTE[th];
       const motion = reduced ? 0 : 1;
       const t = now / 1000;
@@ -126,17 +135,37 @@ export default function ArenaBackdrop({
       const won = currentPhase === "secured";
       const lost = currentPhase === "compromised";
 
+      // Hard mode shifts the whole field to an alarm state, easing in and out
+      // instead of snapping when the toggle flips.
+      const target = hostile ? 1 : 0;
+      hostileMix = reduced ? target : hostileMix + (target - hostileMix) * Math.min(1, dt / 220);
+      const mix = hostileMix;
+      const alarming = mix > 0.005;
+      const gridHue = alarming ? mixRgb(p.grid, p.hot, mix) : p.grid;
+      const linkHue = alarming ? mixRgb(p.link, p.hot, mix * 0.8) : p.link;
+      const nodeHue = alarming ? mixRgb(p.node, p.hot, mix * 0.55) : p.node;
+      const sweepHue = alarming ? mixRgb(p.accent, p.hot, mix) : p.accent;
+
       ctx.clearRect(0, 0, width, height);
 
       // Base wash, so the canvas is the page floor in either theme.
       ctx.fillStyle = `rgb(${p.veil})`;
       ctx.fillRect(0, 0, width, height);
 
+      if (mix > 0.005) {
+        const alarm = ctx.createLinearGradient(0, 0, 0, height);
+        alarm.addColorStop(0, `rgba(${p.hot},${(th === "dark" ? 0.13 : 0.08) * mix})`);
+        alarm.addColorStop(0.55, `rgba(${p.hot},${(th === "dark" ? 0.07 : 0.055) * mix})`);
+        alarm.addColorStop(1, `rgba(${p.hot},${(th === "dark" ? 0.2 : 0.12) * mix})`);
+        ctx.fillStyle = alarm;
+        ctx.fillRect(0, 0, width, height);
+      }
+
       // Slow drift grid.
       const spacing = 60;
       const off = ((t * 5) % spacing) * motion;
       ctx.lineWidth = 1;
-      ctx.strokeStyle = `rgba(${p.grid},${p.gridAlpha})`;
+      ctx.strokeStyle = `rgba(${gridHue},${p.gridAlpha * (1 + 0.85 * mix)})`;
       ctx.beginPath();
       for (let x = -spacing + off; x < width + spacing; x += spacing) {
         ctx.moveTo(x, 0);
@@ -150,10 +179,11 @@ export default function ArenaBackdrop({
 
       // Radar sweep, a faint band crossing the field.
       const sweepY = (((t * 22) % (height + 260)) - 130) * motion;
+      const sweepAlpha = (th === "dark" ? 0.05 : 0.09) * (1 + 2.4 * mix);
       const sweep = ctx.createLinearGradient(0, sweepY - 46, 0, sweepY + 46);
-      sweep.addColorStop(0, `rgba(${p.accent},0)`);
-      sweep.addColorStop(0.5, `rgba(${p.accent},${th === "dark" ? 0.05 : 0.09})`);
-      sweep.addColorStop(1, `rgba(${p.accent},0)`);
+      sweep.addColorStop(0, `rgba(${sweepHue},0)`);
+      sweep.addColorStop(0.5, `rgba(${sweepHue},${sweepAlpha})`);
+      sweep.addColorStop(1, `rgba(${sweepHue},0)`);
       ctx.fillStyle = sweep;
       ctx.fillRect(0, sweepY - 46, width, 92);
 
@@ -179,7 +209,7 @@ export default function ArenaBackdrop({
 
       // Constellation links, plus faint long-haul spans that fill the gaps.
       ctx.lineWidth = 1;
-      ctx.strokeStyle = `rgba(${p.link},${p.linkAlpha * 0.3})`;
+      ctx.strokeStyle = `rgba(${linkHue},${p.linkAlpha * 0.3 * (1 + 0.6 * mix)})`;
       ctx.beginPath();
       for (let i = 0; i < nodes.length; i += 1) {
         for (let j = i + 1; j < nodes.length; j += 1) {
@@ -199,7 +229,7 @@ export default function ArenaBackdrop({
           const b = nodes[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d > LINK_DIST) continue;
-          ctx.strokeStyle = `rgba(${p.link},${(1 - d / LINK_DIST) * p.linkAlpha})`;
+          ctx.strokeStyle = `rgba(${linkHue},${(1 - d / LINK_DIST) * p.linkAlpha * (1 + 0.45 * mix)})`;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
@@ -240,7 +270,7 @@ export default function ArenaBackdrop({
         const y = d.ay + (d.by - d.ay) * d.t;
         d.trail.push({ x, y });
         if (d.trail.length > 5) d.trail.shift();
-        const hue = won ? p.cool : lost ? p.hot : running ? p.hot : p[d.hue];
+        const hue = won ? p.cool : lost || running || hostile ? p.hot : p[d.hue];
         d.trail.forEach((point, index) => {
           const alpha = ((index + 1) / d.trail.length) * 0.35;
           ctx.fillStyle = `rgba(${hue},${alpha})`;
@@ -260,7 +290,7 @@ export default function ArenaBackdrop({
         ctx.fillStyle =
           near > 0.03
             ? `rgba(${p.accent},${0.25 + near * 0.75})`
-            : `rgba(${p.node},${p.nodeAlpha})`;
+            : `rgba(${nodeHue},${p.nodeAlpha + 0.08 * mix})`;
         const size = n.r + near * 1.4;
         ctx.fillRect(n.x - size / 2, n.y - size / 2, size, size);
       }
@@ -308,6 +338,21 @@ export default function ArenaBackdrop({
       vignette.addColorStop(1, `rgba(${p.veil},${th === "dark" ? 0.55 : 0.4})`);
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
+
+      if (mix > 0.01) {
+        const threatEdge = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.45,
+          Math.min(width, height) * 0.42,
+          width * 0.5,
+          height * 0.45,
+          Math.max(width, height) * 0.74,
+        );
+        threatEdge.addColorStop(0, `rgba(${p.hot},0)`);
+        threatEdge.addColorStop(1, `rgba(${p.hot},${(th === "dark" ? 0.14 : 0.09) * mix})`);
+        ctx.fillStyle = threatEdge;
+        ctx.fillRect(0, 0, width, height);
+      }
     };
 
     const frame = (now: number) => {
