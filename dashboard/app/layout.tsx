@@ -1,17 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import SiteNav from "@/components/SiteNav";
+// Self-hosted fonts (no build-time network dependency); the variable axes match what
+// next/font/google delivered, and swap behaviour is identical via font-display: swap.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/instrument-serif";
+import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
-
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap",
-});
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 const title = "Sentinel Arena: an AI attacker, an AI defender";
 const description =
@@ -45,9 +40,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body
-        className={`${sans.variable} ${display.variable} ${mono.variable} font-sans antialiased`}
-      >
+      <body className="font-sans antialiased">
         <SiteNav />
         {children}
       </body>
