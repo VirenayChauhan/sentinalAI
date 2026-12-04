@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: dark;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
   --night: 11 11 9;
   --coal: 19 19 16;
   --raised: 25 25 19;
@@ -208,4 +211,87 @@ body::after {
 
 [data-theme="light"] .ignite:hover:not(:disabled) {
   background-color: rgb(255 189 92);
+}
+
+/* ---------- Ink theme transition (port of Codemure's ink-bleed-theme-changer) ---------- */
+
+.ink-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 45; /* above the nav (z-40) and page chrome, below the film grain (z-60) */
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.ink-canvas.is-active {
+  visibility: visible;
+}
+
+/* Plain CSS colour transition used without WebGL2, with reduced motion, or before
+   snapshots exist. Only applied for the duration of a flip. */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color var(--theme-fade, 0.45s) ease,
+    border-color var(--theme-fade, 0.45s) ease,
+    color var(--theme-fade, 0.45s) ease,
+    fill var(--theme-fade, 0.45s) ease,
+    stroke var(--theme-fade, 0.45s) ease,
+    box-shadow var(--theme-fade, 0.45s) ease !important;
+}
+
+/* Circular sun/moon theme toggle. Lives above the ink overlay (the ink snapshot
+   leaves a hole for it via [data-ink-live]); colours follow the CSS variables, which
+   is how the flip lands on it when no ink animation runs. */
+.theme-toggle {
+  position: relative;
+  z-index: 46; /* above the ink overlay (z-45) so the morph stays visible mid-spread */
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgb(var(--line));
+  border-radius: 9999px;
+  background: rgb(var(--coal));
+  color: rgb(var(--bone-dim));
+  cursor: pointer;
+  /* No colour transitions: the ink hands the button its new colours (themeIcon.ts). */
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  touch-action: manipulation; /* no double-tap zoom delay on phones */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.theme-toggle:hover {
+  transform: rotate(-12deg) scale(1.04);
+  border-color: rgb(var(--bone-faint));
+  color: rgb(var(--bone));
+}
+
+.theme-toggle:active {
+  transform: scale(0.94);
+}
+
+.theme-toggle__icon {
+  overflow: visible;
+}
+
+.theme-toggle__body {
+  fill: currentColor;
+}
+
+.theme-toggle__rays {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle {
+    transition: none;
+  }
 }

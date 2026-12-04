@@ -8,11 +8,9 @@ import {
   Bug,
   Cpu,
   Flame,
-  Moon,
   Play,
   RotateCcw,
   ShieldCheck,
-  Sun,
   Clock,
   Timer,
   Wifi,
@@ -20,6 +18,7 @@ import {
 } from "lucide-react";
 import ArenaBackdrop, { type ArenaTheme } from "@/components/ArenaBackdrop";
 import { ArenaThemeProvider, useArenaTheme } from "@/components/ArenaTheme";
+import ThemeToggle from "@/components/ThemeToggle";
 import AttackGraph from "@/components/AttackGraph";
 import ChangeCard from "@/components/ChangeCard";
 import LiveLog from "@/components/LiveLog";
@@ -90,7 +89,7 @@ function ArenaGate() {
 function ArenaRoom() {
   const { connected, hint, state, events, start, reset } = useWarRoom();
   const { user } = useUser();
-  const { theme, setTheme } = useArenaTheme();
+  const { theme } = useArenaTheme();
   const running = state.status === "running";
   const [hardMode, setHardMode] = useState(false);
   const hardModeLocked = state.llm_mode === "scripted";
@@ -251,7 +250,9 @@ function ArenaRoom() {
     <>
       <ArenaBackdrop theme={theme} phase={state.status} hostile={hardMode} />
 
-      <main data-theme={theme} className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-8">
+      {/* No stacking z-index here: the page must stay below the ink overlay (z-45)
+          while the toggle itself paints above it; DOM order keeps this above the backdrop. */}
+      <main data-theme={theme} className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">
@@ -271,16 +272,7 @@ function ArenaRoom() {
               <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
               {status.label}
             </span>
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-pressed={theme === "light"}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center gap-2 rounded-[4px] border border-line px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-bone-faint transition hover:border-bone-faint hover:text-bone-dim max-sm:py-2.5"
-            >
-              {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              {theme === "dark" ? "Light" : "Dark"}
-            </button>
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setHardMode((value) => !value)}
