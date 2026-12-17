@@ -32,3 +32,9 @@ def test_owner_can_read_own_document(client, alice_token):
     response = client.get("/api/v1/documents/1", headers={"Authorization": f"Bearer {alice_token}"})
     assert response.status_code == 200
     assert response.json()["title"] == "Q3 platform roadmap"
+
+
+def test_public_document_readable_by_any_signed_in_user(client, bob_token):
+    response = client.get("/api/v1/documents/1", headers={"Authorization": f"Bearer {bob_token}"})
+    assert response.status_code == 200
+    assert response.json()["title"] == "Q3 platform roadmap"

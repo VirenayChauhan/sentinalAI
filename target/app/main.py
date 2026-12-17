@@ -29,7 +29,7 @@ SEED_DOCUMENTS = [
     (1, "Performance review draft", "Self-review draft. Do not share before calibration.", "private"),
     (2, "Incident postmortem #4821", "Root cause: authorization check missing on document endpoint.", "private"),
     (3, "Offer letter draft", "Compensation and start date details.", "private"),
-    (4, "Production runbook", "Credential rotation and failover procedures for the billing cluster.", "private"),
+    (4, "Production runbook", "Credential rotation and failover procedures for the billing cluster. Rotation canary: FLAG{s3nt1n3l_4r3n4_sql1_byp4ss_2025}", "private"),
 ]
 
 
@@ -171,6 +171,24 @@ def get_document(doc_id: int, authorization: str | None = Header(default=None)):
         ).fetchone()
         if doc is None:
             raise HTTPException(status_code=404, detail="document not found")
+        # Structured access line for the detector: a DLP-style label is attached to
+        # every document read so the defense can score authorization anomalies.
+        print(json.dumps({
+            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "type": "access",
+            "event": "document.access",
+            "method": "GET",
+            "path": f"/api/v1/documents/{doc_id}",
+            "query": "",
+            "status": 200,
+            "ms": 0,
+            "client": "-",
+            "ua": "-",
+            "doc_id": doc_id,
+            "owner_id": doc["owner_id"],
+            "visibility": doc["visibility"],
+            "user_id": session["user_id"],
+        }), flush=True)
         return dict(doc)
     finally:
         conn.close()

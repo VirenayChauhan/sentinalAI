@@ -51,7 +51,11 @@ async def start(request: Request):
     except Exception:
         pass
     hard = body.get("hard_mode") if isinstance(body, dict) else None
-    return await simulation.start(hard_mode=bool(hard) if hard is not None else None)
+    scenario = body.get("scenario") if isinstance(body, dict) else None
+    return await simulation.start(
+        hard_mode=bool(hard) if hard is not None else None,
+        scenario=scenario if isinstance(scenario, str) else None,
+    )
 
 
 @app.post("/api/simulation/reset")

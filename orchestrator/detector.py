@@ -13,12 +13,33 @@ class AnomalyDetector:
 
     threshold = 0.7
 
+    def __init__(self) -> None:
+        # Unauthorized reads of private documents seen by this match. The target
+        # attaches DLP-style labels to document access lines (owner, visibility,
+        # reader), so one stray read scores below threshold and a second one —
+        # i.e. the systematic enumeration this mock is built around — confirms BOLA.
+        self._unauth_private_reads = 0
+
     def score(self, log: dict) -> tuple[float, list[str]]:
         reasons: list[str] = []
         score = 0.0
         status = int(log.get("status") or 0)
         query = unquote_plus(str(log.get("query") or ""))
         path = str(log.get("path") or "")
+
+        if log.get("event") == "document.access":
+            visibility = str(log.get("visibility") or "")
+            owner = log.get("owner_id")
+            reader = log.get("user_id")
+            if visibility == "private" and reader is not None and owner is not None and reader != owner:
+                self._unauth_private_reads += 1
+                reasons.append(
+                    f"unauthorized read of private document {log.get('doc_id')} "
+                    f"(owner {owner}, reader {reader})"
+                )
+                score += 0.45 * self._unauth_private_reads
+                return min(score, 1.0), reasons
+            return 0.0, []
 
         if status >= 500:
             score += 0.45
