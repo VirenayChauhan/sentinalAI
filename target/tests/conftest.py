@@ -20,3 +20,9 @@ def alice_token(client):
     response = client.post("/api/v1/auth/login", json={"username": "alice", "password": "alice-pw"})
     assert response.status_code == 200
     return response.json()["token"]
+
+@pytest.fixture(scope="session")
+def bob_token(client):
+    response = client.post("/api/v1/auth/login", json={"username": "bob", "password": "bob-pw"})
+    assert response.status_code == 200
+    return response.json()["token"]

@@ -11,8 +11,9 @@ from orchestrator.simulation import Simulation
 
 
 async def main() -> None:
+    scenario = sys.argv[1] if len(sys.argv) > 1 else None
     sim = Simulation()
-    await sim.start()
+    await sim.start(scenario=scenario)
     await asyncio.sleep(0.5)
     deadline = asyncio.get_running_loop().time() + 240
     while sim.status == "running" and asyncio.get_running_loop().time() < deadline:

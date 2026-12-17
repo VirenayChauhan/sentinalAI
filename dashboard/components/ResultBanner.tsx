@@ -61,6 +61,23 @@ export default function ResultBanner({
               </span>
             ) : null}
           </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-bone-faint">
+            <span>
+              Scenario: <span className="text-bone-dim">{result.scenario === "idor" ? "IDOR (BOLA)" : result.scenario === "traversal" ? "Path traversal" : result.scenario === "sqli" ? "SQL injection" : result.scenario}</span>
+            </span>
+            {result.detected_s != null ? (
+              <span>
+                Detected in <span className="tabular-nums text-bone-dim">{result.detected_s}s</span>
+              </span>
+            ) : null}
+            <span>
+              Tests <span className={result.tests_passed ? "text-emerald-300" : "text-rose-300"}>{result.tests_passed ? "green" : "not green"}</span>
+            </span>
+            <span>
+              Replay <span className={result.replay_blocked ? "text-emerald-300" : "text-rose-300"}>{result.replay_blocked ? "blocked" : "not blocked"}</span>
+            </span>
+          </div>
         </div>
 
         {saved ? (

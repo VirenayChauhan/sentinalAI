@@ -10,8 +10,13 @@ import type { InkTheme } from './theme';
  *
  * Ported from Codemure's ink-bleed-theme-changer (MIT) —
  * https://github.com/codemure-official/ink-bleed-theme-changer
- * (html2canvas is kept from the original; the overlay cross-fades instead when the
- * capture fails, so an unsupported stylesheet can never break theming.)
+ *
+ * Rendering strategy, in order:
+ *  1. `foreignObjectRendering` — the browser paints the cloned document itself, so the
+ *     snapshot never goes through html2canvas' CSS parser (which can degrade CSS it
+ *     cannot understand). This is the most robust path for modern stylesheets.
+ *  2. The classic parser — broader compatibility, kept as a fallback.
+ *  3. If both throw, the caller falls back to a CSS colour cross-fade.
  */
 export interface Snapshot {
   theme: InkTheme;
@@ -21,6 +26,8 @@ export interface Snapshot {
   /** Layout this snapshot is valid for; see {@link layoutKey}. */
   key: string;
   ms: number;
+  /** Which renderer produced this snapshot ('foreignObject' | 'classic'). */
+  via: 'foreignObject' | 'classic';
 }
 
 const BACKGROUND: Record<InkTheme, string> = {
@@ -51,6 +58,50 @@ export function layoutKey(scale: number): string {
   return `${width}x${height}@${scale}`;
 }
 
+/** Absolute-URL base for the clone is about:blank, so any <link rel="stylesheet"> in the
+ *  page (all of Next.js' production CSS) cannot load inside the cloned document. Inline
+ *  every same-origin stylesheet as a <style> element instead, so the snapshot keeps the
+ *  exact live styles. url(...) references are rebased so they still resolve. */
+function rebaseUrls(css: string, baseHref: string): string {
+  return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (match, _quote, raw) => {
+    const url = (raw as string).trim();
+    if (/^(data:|blob:|https?:|about:)/i.test(url)) return match;
+    if (url.startsWith('//')) return `url("https:${url}")`;
+    try {
+      return `url("${new URL(url, baseHref).href}")`;
+    } catch {
+      return match;
+    }
+  });
+}
+
+function inlineStylesheets(source: Document, target: Document): void {
+  const css: string[] = [];
+  for (const sheet of Array.from(source.styleSheets)) {
+    // Same-origin sheets only; anything cross-origin keeps its <link> and is skipped.
+    if (sheet.href) {
+      try {
+        if (new URL(sheet.href).origin !== window.location.origin) continue;
+      } catch {
+        continue;
+      }
+    }
+    try {
+      const text = Array.from(sheet.cssRules)
+        .map((rule) => rule.cssText)
+        .join('\n');
+      css.push(rebaseUrls(text, sheet.href ?? window.location.href));
+    } catch {
+      // Not yet loaded or security-restricted — skip it.
+    }
+  }
+  if (css.length === 0) return;
+  const style = target.createElement('style');
+  style.setAttribute('data-ink-inlined', '');
+  style.textContent = css.join('\n');
+  target.head.appendChild(style);
+}
+
 export async function capturePage(
   theme: InkTheme,
   scale: number,
@@ -65,7 +116,8 @@ export async function capturePage(
 
   // Lazy-loaded: html2canvas is ~200 KB and only needed after first paint.
   const { default: html2canvas } = await import('html2canvas');
-  const canvas = await html2canvas(document.body, {
+
+  const baseOptions = {
     scale: safeScale,
     backgroundColor: BACKGROUND[theme],
     x: 0,
@@ -80,7 +132,9 @@ export async function capturePage(
     windowHeight: document.documentElement.clientHeight,
     logging: false,
     useCORS: true,
-    onclone: (doc) => {
+    onclone: (doc: Document) => {
+      // The clone lives at about:blank, so linked stylesheets cannot load; inline them.
+      inlineStylesheets(document, doc);
       doc.documentElement.dataset.theme = theme;
       // Elements that flip themes independently (the arena's <main data-theme>) must
       // match the snapshot, or their palette can lag one theme behind.
@@ -92,8 +146,35 @@ export async function capturePage(
       doc.querySelectorAll<HTMLElement>('[data-ink-live]').forEach((el) => {
         el.style.visibility = 'hidden';
       });
+      // Cross-origin images (e.g. OAuth avatars) may fail CORS in the classic renderer,
+      // which rejects the whole capture; and they cannot load inside the foreignObject
+      // SVG either. Keep their boxes, drop their pixels.
+      doc.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+        const src = img.currentSrc || img.src;
+        if (!src) return;
+        try {
+          const url = new URL(src);
+          if (/^https?:$/.test(url.protocol) && url.origin !== window.location.origin) {
+            img.style.visibility = 'hidden';
+          }
+        } catch {
+          img.style.visibility = 'hidden';
+        }
+      });
     },
-  });
+  };
 
-  return { theme, canvas, scale: safeScale, key, ms: performance.now() - t0 };
+  let canvas: HTMLCanvasElement | null = null;
+  let via: Snapshot['via'] = 'foreignObject';
+  try {
+    canvas = await html2canvas(document.body, { ...baseOptions, foreignObjectRendering: true });
+  } catch (err) {
+    console.warn('[ink] foreignObject capture failed, retrying classic parser', err);
+  }
+  if (!canvas) {
+    via = 'classic';
+    canvas = await html2canvas(document.body, baseOptions);
+  }
+
+  return { theme, canvas, scale: safeScale, key, ms: performance.now() - t0, via };
 }

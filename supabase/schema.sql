@@ -16,6 +16,14 @@ create table if not exists public.runs (
   unique (user_id, run_id)
 );
 
+-- Run scorecard / match ladder telemetry, added for the multi-scenario arena.
+alter table public.runs add column if not exists scenario text;
+alter table public.runs add column if not exists hard_mode boolean not null default false;
+alter table public.runs add column if not exists detected_s numeric;
+alter table public.runs add column if not exists patch_applied boolean;
+alter table public.runs add column if not exists tests_passed boolean;
+alter table public.runs add column if not exists replay_blocked boolean;
+
 alter table public.runs enable row level security;
 
 -- RLS filters rows; grants let the authenticated role reach the table at all.

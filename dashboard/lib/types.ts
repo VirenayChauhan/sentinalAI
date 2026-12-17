@@ -17,6 +17,11 @@ export type SimResult = {
   sandbox_mode: string;
   llm_mode: string;
   hard_mode: boolean;
+  scenario: "sqli" | "idor" | string;
+  detected_s: number | null;
+  patch_applied: boolean;
+  tests_passed: boolean;
+  replay_blocked: boolean;
 };
 
 export type SimStatus = "idle" | "running" | "secured" | "compromised" | "timeout" | "error";
@@ -27,5 +32,6 @@ export type SimState = {
   sandbox_mode: string;
   llm_mode: string;
   hard_mode: boolean;
+  scenario: string;
   result: SimResult | null;
 };

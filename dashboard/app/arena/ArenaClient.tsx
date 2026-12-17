@@ -8,9 +8,12 @@ import {
   Bug,
   Cpu,
   Flame,
+  KeyRound,
+  FolderSearch,
   Play,
   RotateCcw,
   ShieldCheck,
+  SquareTerminal,
   Clock,
   Timer,
   Wifi,
@@ -41,6 +44,28 @@ const STATUS_META: Record<string, { label: string; className: string; dot: strin
 // Per-player budget on top of the arena server's global daily cap. The server
 // enforces the real limit; this keeps one player from spending the whole quota.
 const RUN_LIMIT = 8;
+
+const SCENARIOS: { id: string; label: string; hint: string; icon: React.ReactNode }[] = [
+  {
+    id: "sqli",
+    label: "SQL injection",
+    hint: "Classic UNION-based injection against the user search.",
+    icon: <SquareTerminal className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "idor",
+    label: "IDOR (BOLA)",
+    hint: "Object-level authorization: a signed-in user reads other people's documents.",
+    icon: <KeyRound className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "traversal",
+    label: "Path traversal",
+    hint: "Report download joins its name onto a fixed directory; ../ escapes it.",
+    icon: <FolderSearch className="h-3.5 w-3.5" />,
+  },
+];
+
 
 export default function ArenaClient({ initialTheme }: { initialTheme: ArenaTheme }) {
   return (
@@ -92,6 +117,7 @@ function ArenaRoom() {
   const { theme } = useArenaTheme();
   const running = state.status === "running";
   const [hardMode, setHardMode] = useState(false);
+  const [scenario, setScenario] = useState<string>("sqli");
   const hardModeLocked = state.llm_mode === "scripted";
   const status = STATUS_META[state.status] ?? STATUS_META.idle;
 
@@ -115,7 +141,7 @@ function ArenaRoom() {
 
   const handleStart = () => {
     if (quotaBlocked) return;
-    start(hardMode);
+    start(hardMode, scenario);
   };
 
   const redEvents = useMemo(
@@ -199,6 +225,12 @@ function ArenaRoom() {
           summary: result.summary,
           sandbox_mode: result.sandbox_mode,
           llm_mode: result.llm_mode,
+          scenario: result.scenario,
+          hard_mode: result.hard_mode,
+          detected_s: result.detected_s,
+          patch_applied: result.patch_applied,
+          tests_passed: result.tests_passed,
+          replay_blocked: result.replay_blocked,
         },
         { onConflict: "user_id,run_id" },
       )
@@ -273,6 +305,31 @@ function ArenaRoom() {
               {status.label}
             </span>
             <ThemeToggle />
+            <div
+              role="group"
+              aria-label="Scenario"
+              className="flex rounded-[4px] border border-line p-0.5"
+            >
+              {SCENARIOS.map((item) => {
+                const active = scenario === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.hint}
+                    aria-pressed={active}
+                    disabled={running}
+                    onClick={() => setScenario(item.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-[3px] px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition disabled:cursor-not-allowed disabled:opacity-40 max-sm:py-2 ${
+                      active ? "bg-raised text-bone" : "text-bone-faint hover:text-bone-dim"
+                    }`}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
               onClick={() => setHardMode((value) => !value)}
@@ -334,6 +391,10 @@ function ArenaRoom() {
           <span className="flex items-center gap-1.5" title={state.llm_mode === "scripted" ? "Set GROQ_API_KEY on the server for live model reasoning." : undefined}>
             <Cpu className="h-3.5 w-3.5" />
             {modelLabel}
+          </span>
+          <span className="flex items-center gap-1.5 text-bone-dim" title="Scenario in play">
+            <SquareTerminal className="h-3.5 w-3.5" />
+            {SCENARIOS.find((item) => item.id === state.scenario)?.label ?? state.scenario}
           </span>
           {state.hard_mode ? (
             <span className="flex items-center gap-1.5 text-rose-300">
