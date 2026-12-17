@@ -42,7 +42,7 @@ class Simulation:
             "result": self.result,
         }
 
-    SCENARIOS = ("sqli", "idor")
+    SCENARIOS = ("sqli", "idor", "traversal")
 
     async def start(self, hard_mode: bool | None = None, scenario: str | None = None) -> dict:
         async with self._lock:

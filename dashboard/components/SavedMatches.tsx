@@ -231,7 +231,7 @@ export default function SavedMatches({
                     </span>
                     {run.scenario ? (
                       <span className="rounded-[3px] border border-line px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-bone-faint">
-                        {run.scenario === "idor" ? "IDOR" : run.scenario === "sqli" ? "SQLi" : run.scenario}
+                        {run.scenario === "idor" ? "IDOR" : run.scenario === "traversal" ? "Traversal" : run.scenario === "sqli" ? "SQLi" : run.scenario}
                       </span>
                     ) : null}
                     {run.replay_blocked ? (

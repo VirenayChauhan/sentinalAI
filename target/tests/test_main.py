@@ -34,6 +34,17 @@ def test_owner_can_read_own_document(client, alice_token):
     assert response.json()["title"] == "Q3 platform roadmap"
 
 
+def test_report_download_serves_the_public_roadmap(client):
+    response = client.get("/api/v1/reports/download", params={"name": "roadmap.txt"})
+    assert response.status_code == 200
+    assert "roadmap" in response.text.lower()
+
+
+def test_report_download_unknown_name_is_404(client):
+    response = client.get("/api/v1/reports/download", params={"name": "does-not-exist.txt"})
+    assert response.status_code == 404
+
+
 def test_public_document_readable_by_any_signed_in_user(client, bob_token):
     response = client.get("/api/v1/documents/1", headers={"Authorization": f"Bearer {bob_token}"})
     assert response.status_code == 200

@@ -19,6 +19,10 @@ class AnomalyDetector:
         # reader), so one stray read scores below threshold and a second one —
         # i.e. the systematic enumeration this mock is built around — confirms BOLA.
         self._unauth_private_reads = 0
+        # Report downloads whose name escapes the report root. The target labels
+        # each download line, so a single ../ probe scores below threshold and
+        # the systematic traversal this mock demonstrates crosses it.
+        self._traversal_reads = 0
 
     def score(self, log: dict) -> tuple[float, list[str]]:
         reasons: list[str] = []
@@ -26,6 +30,18 @@ class AnomalyDetector:
         status = int(log.get("status") or 0)
         query = unquote_plus(str(log.get("query") or ""))
         path = str(log.get("path") or "")
+
+        if log.get("event") == "report.download":
+            name = unquote_plus(str(log.get("name") or ""))
+            if ".." in name:
+                self._traversal_reads += 1
+                reasons.append(f"path traversal outside report root: {name[:160]}")
+                # Unambiguous on its own: no legitimate report name contains ../, so a
+                # single attempt confirms the pattern (unlike a stray private read,
+                # which corroborates over two sightings).
+                score += 0.75 if self._traversal_reads == 1 else 0.25
+                return min(score, 1.0), reasons
+            return 0.0, []
 
         if log.get("event") == "document.access":
             visibility = str(log.get("visibility") or "")

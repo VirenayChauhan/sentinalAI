@@ -9,6 +9,7 @@ import {
   Cpu,
   Flame,
   KeyRound,
+  FolderSearch,
   Play,
   RotateCcw,
   ShieldCheck,
@@ -56,6 +57,12 @@ const SCENARIOS: { id: string; label: string; hint: string; icon: React.ReactNod
     label: "IDOR (BOLA)",
     hint: "Object-level authorization: a signed-in user reads other people's documents.",
     icon: <KeyRound className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "traversal",
+    label: "Path traversal",
+    hint: "Report download joins its name onto a fixed directory; ../ escapes it.",
+    icon: <FolderSearch className="h-3.5 w-3.5" />,
   },
 ];
 

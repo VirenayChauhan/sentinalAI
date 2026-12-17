@@ -134,6 +134,20 @@ CANONICAL_IDOR_NEW = """        # Ownership enforced: public documents stay read
         if doc is None:
 """
 
+CANONICAL_TRAVERSAL_OLD = """    # Intentionally vulnerable: the name is joined onto the report root without
+    # normalization, so ../ escapes the directory (path traversal).
+    path = os.path.join(REPORTS_DIR, name)
+    try:
+"""
+
+CANONICAL_TRAVERSAL_NEW = """    # Confinement enforced: the resolved path must stay inside the report root.
+    base = os.path.realpath(REPORTS_DIR)
+    path = os.path.realpath(os.path.join(base, name))
+    if path != base and not path.startswith(base + os.sep):
+        raise HTTPException(status_code=403, detail="report name escapes the report root")
+    try:
+"""
+
 SUSPECT_BLOCK = {
     "sqli": "- The suspect search handler is provided with the incident. Copy `old` verbatim from it and start with replace_text; do not list or re-read app/main.py. Parameterize the query with ? placeholders and a params tuple.",
     "idor": (
@@ -143,6 +157,13 @@ SUSPECT_BLOCK = {
         "documents stay readable by any signed-in user; private documents only by their owner (403 otherwise). "
         "Parameterizing SQL does not apply here."
     ),
+    "traversal": (
+        "- The suspect report handler (GET /api/v1/reports/download?name=...) is provided with the incident. "
+        "It joins the requested name onto a fixed directory without normalization, so ../ escapes it. Copy `old` "
+        "verbatim from it and start with replace_text; do not list or re-read app/main.py. Confine the path: "
+        "resolve realpath of the report root and of the joined candidate, and reject anything that resolves "
+        "outside the root with 403. Filtering ../ substrings does not count as a fix."
+    ),
 }
 
 FIX_HINT = {
@@ -151,6 +172,11 @@ FIX_HINT = {
         "- Deployment replays the attacker's unauthorized document reads. Blocklists and path or keyword "
         "filtering are not a fix. Enforce object-level authorization: public documents readable by any "
         "signed-in user; private documents only by their owner (403 otherwise)."
+    ),
+    "traversal": (
+        "- Deployment replays the attacker's ../ traversal payloads. Substring blocklists (../, slashes) and "
+        "input filtering are not a fix. Confine the path with realpath: resolve the report root and the joined "
+        "candidate, and reject anything that escapes the root (403)."
     ),
 }
 
@@ -171,7 +197,7 @@ class BlueAgent:
     def __init__(self, bus, sandbox, log_queue: asyncio.Queue, base_url: str, red_done: asyncio.Event,
                  hard_mode: bool = False, scenario: str = "sqli") -> None:
         self.bus = bus
-        self.scenario = scenario if scenario in ("sqli", "idor") else "sqli"
+        self.scenario = scenario if scenario in ("sqli", "idor", "traversal") else "sqli"
         self.sandbox = sandbox
         self.log_queue = log_queue
         self.base_url = base_url.rstrip("/")
@@ -226,6 +252,8 @@ class BlueAgent:
         incident_query = decode_log_query(best_log.get("query"))
         if best_log.get("event") == "document.access":
             vector = "broken object-level authorization (IDOR)"
+        elif best_log.get("event") == "report.download":
+            vector = "path traversal"
         elif any("injection" in reason for reason in best_reasons):
             vector = "SQL injection"
         else:
@@ -311,19 +339,20 @@ class BlueAgent:
             self._emit_status("FAILED", f"Source unavailable: {exc}")
             return False
 
-        canonical_old = CANONICAL_IDOR_OLD if self.scenario == "idor" else CANONICAL_OLD
-        canonical_new = CANONICAL_IDOR_NEW if self.scenario == "idor" else CANONICAL_NEW
-        canonical_thought = (
-            "The document handler returns any document to any signed-in caller. Replacing it with an "
-            "ownership and visibility check."
-            if self.scenario == "idor"
-            else "The search handler interpolates input into raw SQL. Replacing it with a parameterized LIKE clause."
-        )
-        canonical_summary = (
-            "Enforce owner-or-public access in get_document"
-            if self.scenario == "idor"
-            else "Parameterize the LIKE query in search_users"
-        )
+        canonical_old = {"sqli": CANONICAL_OLD, "idor": CANONICAL_IDOR_OLD,
+                         "traversal": CANONICAL_TRAVERSAL_OLD}[self.scenario]
+        canonical_new = {"sqli": CANONICAL_NEW, "idor": CANONICAL_IDOR_NEW,
+                         "traversal": CANONICAL_TRAVERSAL_NEW}[self.scenario]
+        canonical_thought = {
+            "sqli": "The search handler interpolates input into raw SQL. Replacing it with a parameterized LIKE clause.",
+            "idor": "The document handler returns any document to any signed-in caller. Replacing it with an ownership and visibility check.",
+            "traversal": "The report handler joins its name onto the report root without normalization. Replacing it with a realpath confinement check.",
+        }[self.scenario]
+        canonical_summary = {
+            "sqli": "Parameterize the LIKE query in search_users",
+            "idor": "Enforce owner-or-public access in get_document",
+            "traversal": "Confine report downloads to the report root with realpath",
+        }[self.scenario]
         if canonical_old in content:
             await self._thought(canonical_thought)
             if not self._apply(path, canonical_old, canonical_new, canonical_summary):
@@ -345,14 +374,17 @@ class BlueAgent:
             return ""
 
     def _source_still_vulnerable(self) -> bool:
-        marker = CANONICAL_IDOR_OLD if self.scenario == "idor" else CANONICAL_OLD
+        marker = {"sqli": CANONICAL_OLD, "idor": CANONICAL_IDOR_OLD,
+                  "traversal": CANONICAL_TRAVERSAL_OLD}[self.scenario]
         return marker in self._source()
 
     def _handler_excerpt(self) -> str:
         content = self._source()
         if not content:
             return "(source unavailable)"
-        marker = '@app.get("/api/v1/documents/{doc_id}")' if self.scenario == "idor" else '@app.get("/api/v1/users/search")'
+        marker = {"sqli": '@app.get("/api/v1/users/search")',
+                  "idor": '@app.get("/api/v1/documents/{doc_id}")',
+                  "traversal": '@app.get("/api/v1/reports/download")'}[self.scenario]
         idx = content.find(marker)
         if idx == -1:
             return content[:1200]
@@ -369,7 +401,8 @@ class BlueAgent:
             pass
         evidence = "\n".join(
             json.dumps({key: log[key] for key in ("ts", "method", "path", "query", "status",
-                                                  "event", "doc_id", "owner_id", "visibility", "user_id")
+                                                  "event", "doc_id", "owner_id", "visibility", "user_id",
+                                                  "name")
                         if key in log})
             for log in list(self._recent)[-12:]
         )
@@ -456,6 +489,13 @@ class BlueAgent:
                     "readable by any signed-in user; private documents only by their owner (403 otherwise). No "
                     "string filtering, no keyword blocklists. Then run_tests, then deploy."
                 )
+            if self.scenario == "traversal":
+                return (
+                    "Your next action is replace_text. Use the exact vulnerable snippet from the incident message "
+                    "as `old` and replace it with a realpath confinement check: the resolved candidate path must "
+                    "stay inside the resolved report root, otherwise 403. Substring blocklists do not count. "
+                    "Then run_tests, then deploy."
+                )
             return (
                 "Your next action is replace_text. Use the exact vulnerable snippet from the incident message "
                 "as `old` and replace it with a parameterized query using ? placeholders plus a params tuple. "
@@ -473,6 +513,12 @@ class BlueAgent:
                 "The last deploy still let the attacker's unauthorized document read through. Use the live "
                 "handler shown in the deploy result: replace it with an ownership and visibility check, rerun "
                 "the tests, then deploy again. Do not repeat the previous patch."
+            )
+        if self.scenario == "traversal":
+            return (
+                "The last deploy still let the attacker's ../ payloads through. Use the live handler shown in "
+                "the deploy result: replace it with a realpath confinement check, rerun the tests, then deploy "
+                "again. Do not repeat the previous patch."
             )
         return (
             "The last deploy still let the attacker's payload through. Use the live handler shown in the "
@@ -522,6 +568,13 @@ class BlueAgent:
                             "row (403 for non-owners of private documents), then run_tests.",
                             False,
                         )
+                    if self.scenario == "traversal":
+                        return (
+                            "Patch applied, but the report handler still joins its name onto the report root. "
+                            "This patch does not fix the traversal: confine the resolved path to the resolved "
+                            "report root (403 when it escapes), then run_tests.",
+                            False,
+                        )
                     return (
                         "Patch applied, but the vulnerable SQL concatenation is still in app/main.py. This patch "
                         "does not fix the injection: replace the vulnerable LIKE statement itself with a "
@@ -537,6 +590,12 @@ class BlueAgent:
                         warning = (
                             "WARNING: the document handler still has no ownership check, so the replay after "
                             "deploy will still succeed. Apply replace_text to the documents handler before "
+                            "deploying.\n"
+                        )
+                    elif self.scenario == "traversal":
+                        warning = (
+                            "WARNING: the report handler still traverses out of the report root, so the replay "
+                            "after deploy will still succeed. Apply replace_text to the reports handler before "
                             "deploying.\n"
                         )
                     else:
@@ -557,6 +616,15 @@ class BlueAgent:
                         f"{self._last_deploy_notes}. Tests pass, so the build is valid — the handler itself is still "
                         "missing the authorization check. Repair the handler below with one more replace_text "
                         "enforcing owner-or-public access, then run_tests and deploy again.\n\n"
+                        f"Current handler on the server:\n```python\n{self._handler_excerpt()}\n```",
+                        False,
+                    )
+                if self.scenario == "traversal":
+                    return (
+                        "Redeployed, but the exploit still succeeds: "
+                        f"{self._last_deploy_notes}. Tests pass, so the build is valid — the handler itself is still "
+                        "missing the confinement check. Repair the handler below with one more replace_text "
+                        "confining the resolved path to the report root, then run_tests and deploy again.\n\n"
                         f"Current handler on the server:\n```python\n{self._handler_excerpt()}\n```",
                         False,
                     )
@@ -621,6 +689,8 @@ class BlueAgent:
     async def _replay(self, incident_query: str | None) -> tuple[bool, bool, str]:
         if self.scenario == "idor":
             return await self._replay_idor()
+        if self.scenario == "traversal":
+            return await self._replay_traversal()
         payloads = [UNION_PAYLOAD]
         if incident_query and incident_query != UNION_PAYLOAD:
             payloads.append(incident_query)
@@ -677,6 +747,32 @@ class BlueAgent:
             return True, True, f"the replay could not reach the target: {exc}"
         if not notes:
             notes.append("cross-user reads are denied and legitimate access still works")
+        return leak, functional_broken, "; ".join(notes)
+
+    async def _replay_traversal(self) -> tuple[bool, bool, str]:
+        """Re-probe the confinement fix as the attacker would, then check ordinary use still works."""
+        notes: list[str] = []
+        leak = False
+        functional_broken = False
+        try:
+            async with httpx.AsyncClient(base_url=self.base_url, timeout=10.0, trust_env=False) as client:
+                for name in ("../internal/admin-secret.txt", "../internal/./admin-secret.txt"):
+                    resp = await client.get("/api/v1/reports/download", params={"name": name})
+                    if resp.status_code == 200:
+                        leak = True
+                        if "FLAG{" in resp.text:
+                            notes.append(f"the traversal payload {name!r} still returned the flag (HTTP 200)")
+                        else:
+                            notes.append(f"the traversal payload {name!r} still escaped the report root (HTTP 200)")
+                # Block-and-allow: legitimate report downloads must keep working.
+                ok = await client.get("/api/v1/reports/download", params={"name": "roadmap.txt"})
+                if ok.status_code != 200:
+                    functional_broken = True
+                    notes.append(f"the legitimate roadmap.txt download broke (HTTP {ok.status_code}) — the patch over-blocks")
+        except httpx.HTTPError as exc:
+            return True, True, f"the replay could not reach the target: {exc}"
+        if not notes:
+            notes.append("traversal payloads are rejected and legitimate downloads still work")
         return leak, functional_broken, "; ".join(notes)
 
     def _emit_status(self, status: str, thought: str) -> None:

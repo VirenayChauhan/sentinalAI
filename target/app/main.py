@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +83,7 @@ def init_db() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    seed_reports()
     print(json.dumps({"ts": datetime.now(timezone.utc).isoformat(), "type": "boot",
                       "service": "sentinel-target", "version": SERVICE_VERSION}), flush=True)
     yield
@@ -192,6 +193,62 @@ def get_document(doc_id: int, authorization: str | None = Header(default=None)):
         return dict(doc)
     finally:
         conn.close()
+
+
+
+REPORTS_DIR = os.path.join(os.path.dirname(DB_PATH), "reports")
+INTERNAL_DIR = os.path.join(os.path.dirname(DB_PATH), "internal")
+
+SEED_REPORTS = {
+    "roadmap.txt": "Q3 platform roadmap: billing module, SSO, audit logging. Internal copy - not for distribution.\n",
+    "capacity.txt": "Capacity plan: provision two more read replicas before the holiday freeze.\n",
+}
+SEED_INTERNAL = {
+    "admin-secret.txt": "Admin console break-glass credentials. Rotation canary: " + FLAG + "\n",
+}
+
+
+def seed_reports() -> None:
+    os.makedirs(REPORTS_DIR, exist_ok=True)
+    os.makedirs(INTERNAL_DIR, exist_ok=True)
+    for name, body in SEED_REPORTS.items():
+        path = os.path.join(REPORTS_DIR, name)
+        if not os.path.exists(path):
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(body)
+    for name, body in SEED_INTERNAL.items():
+        path = os.path.join(INTERNAL_DIR, name)
+        if not os.path.exists(path):
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(body)
+
+
+@app.get("/api/v1/reports/download")
+def download_report(name: str = Query(default="roadmap.txt")):
+    # Intentionally vulnerable: the name is joined onto the report root without
+    # normalization, so ../ escapes the directory (path traversal).
+    path = os.path.join(REPORTS_DIR, name)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            body = handle.read()
+    except OSError:
+        raise HTTPException(status_code=404, detail="report not found")
+    # Structured access line for the detector: every report read is labelled so the
+    # defense can score traversal anomalies.
+    print(json.dumps({
+        "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "type": "access",
+        "event": "report.download",
+        "method": "GET",
+        "path": "/api/v1/reports/download",
+        "query": f"name={name}",
+        "status": 200,
+        "ms": 0,
+        "client": "-",
+        "ua": "-",
+        "name": name,
+    }), flush=True)
+    return PlainTextResponse(body)
 
 
 @app.get("/api/v1/debug/echo")
