@@ -23,6 +23,7 @@ export function useWarRoom() {
     sandbox_mode: "—",
     llm_mode: "—",
     hard_mode: false,
+    scenario: "sqli",
     result: null,
   });
   const [events, setEvents] = useState<WarEvent[]>([]);
@@ -44,6 +45,7 @@ export function useWarRoom() {
         sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
         llm_mode: event.llm_mode ?? prev.llm_mode,
         hard_mode: (event.hard_mode as boolean | undefined) ?? prev.hard_mode,
+        scenario: (event.scenario as string | undefined) ?? prev.scenario,
         result: (event.result as SimResult | null) ?? prev.result,
       }));
     }
@@ -64,6 +66,11 @@ export function useWarRoom() {
           sandbox_mode: event.sandbox_mode ?? prev.sandbox_mode,
           llm_mode: event.llm_mode ?? prev.llm_mode,
           hard_mode: (event.hard_mode as boolean | undefined) ?? prev.hard_mode,
+          scenario: (event.scenario as string | undefined) ?? prev.scenario,
+          detected_s: (event.detected_s as number | null | undefined) ?? null,
+          patch_applied: Boolean(event.patch_applied),
+          tests_passed: Boolean(event.tests_passed),
+          replay_blocked: Boolean(event.replay_blocked),
         },
         status: event.remediated ? "secured" : event.breach ? "compromised" : "timeout",
       }));
@@ -124,17 +131,17 @@ export function useWarRoom() {
   }, []);
 
   const start = useCallback(
-    (hardMode = false) => {
+    (hardMode = false, scenario: string = "sqli") => {
       seen.current.clear();
       setEvents([]);
-      setState((prev) => ({ ...prev, status: "running", result: null, run_id: null, hard_mode: hardMode }));
-      void post("/api/simulation/start", { hard_mode: hardMode }).then(({ ok, detail }) => {
+      setState((prev) => ({ ...prev, status: "running", result: null, run_id: null, hard_mode: hardMode, scenario }));
+      void post("/api/simulation/start", { hard_mode: hardMode, scenario }).then(({ ok, detail }) => {
         if (ok) {
           setHint(null);
           return;
         }
         setState((prev) =>
-          prev.status === "running" ? { ...prev, status: "idle", hard_mode: false } : prev,
+          prev.status === "running" ? { ...prev, status: "idle", hard_mode: false, scenario: "sqli" } : prev,
         );
         setHint(
           detail ??

@@ -64,7 +64,7 @@ export default async function ProfilePage() {
 
   const { data: runs, error } = await supabase
     .from("runs")
-    .select("id,run_id,winner,breach,remediated,breach_at_s,remediated_in_s,summary,created_at,llm_mode")
+    .select("id,run_id,winner,breach,remediated,breach_at_s,remediated_in_s,summary,created_at,llm_mode,scenario,hard_mode,detected_s,tests_passed,replay_blocked")
     .order("created_at", { ascending: false })
     .limit(100);
 

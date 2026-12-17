@@ -16,6 +16,11 @@ export type RunRow = {
   summary: string;
   created_at: string;
   llm_mode: string;
+  scenario?: string | null;
+  hard_mode?: boolean | null;
+  detected_s?: number | null;
+  tests_passed?: boolean | null;
+  replay_blocked?: boolean | null;
 };
 
 type Filter = "all" | "blue" | "red";
@@ -80,6 +85,7 @@ export default function SavedMatches({
   const blueWins = runs.filter((run) => run.winner === "blue").length;
   const redWins = runs.filter((run) => run.winner === "red").length;
   const fixesVerified = runs.filter((run) => run.remediated).length;
+  const autoPatched = runs.filter((run) => run.replay_blocked).length;
 
   const visible = useMemo(
     () => (filter === "all" ? runs : runs.filter((run) => run.winner === filter)),
@@ -124,6 +130,9 @@ export default function SavedMatches({
         <StatCard icon={<Skull className="h-4 w-4" />} label="Attacker wins" value={redWins} />
         <StatCard icon={<Database className="h-4 w-4" />} label="Fixes verified" value={fixesVerified} />
       </div>
+      <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-bone-faint">
+        Replay blocked by the defender in <span className="tabular-nums text-bone-dim">{autoPatched}</span> of {runs.length} logged matches
+      </p>
 
       <section className="mt-8 rounded-[6px] border border-line bg-coal/70">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
@@ -220,6 +229,16 @@ export default function SavedMatches({
                     <span className="rounded-[3px] border border-line px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-bone-faint">
                       {run.llm_mode === "groq" ? "live model" : "scripted"}
                     </span>
+                    {run.scenario ? (
+                      <span className="rounded-[3px] border border-line px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-bone-faint">
+                        {run.scenario === "idor" ? "IDOR" : run.scenario === "sqli" ? "SQLi" : run.scenario}
+                      </span>
+                    ) : null}
+                    {run.replay_blocked ? (
+                      <span className="rounded-[3px] border border-emerald-500/30 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-emerald-300">
+                        replay blocked{run.detected_s != null ? ` · ${run.detected_s}s` : ""}
+                      </span>
+                    ) : null}
                     <span className="ml-auto font-mono text-[10px] text-bone-faint">{run.run_id}</span>
                     {confirmDelete === run.id ? (
                       <span className="flex items-center gap-1.5">

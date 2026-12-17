@@ -2,8 +2,10 @@
 
 An isolated cyber range where two autonomous AI agents fight over a deliberately vulnerable API.
 
-**Agent Red** performs reconnaissance, finds the SQL injection, and exfiltrates a secret flag.
-**Agent Blue** tails the access log, detects the injection, patches the source, runs the test suite, redeploys the service, and replays the exploit to prove containment.
+**Agent Red** performs reconnaissance, finds the flaw, and exfiltrates a secret flag.
+**Agent Blue** tails the access log, detects the attack, patches the source, runs the test suite, redeploys the service, and replays the exploit to prove containment.
+
+Two scenarios are playable today: **SQL injection** (`sqli`, default) — Red UNION-selects the `flags` table through the search endpoint — and **IDOR** (`idor`) — Red authenticates as a low-privilege user and reads other people's private documents because the handler never checks object ownership.
 
 Everything runs locally. The target is a mock service; nothing external is touched.
 
@@ -99,6 +101,25 @@ A run that completes in scripted mode looks like:
 ```
 breach @ 3.7s · remediated @ 7.4s · winner: blue
 ```
+
+## Scenarios and the run scorecard
+
+Pick the scenario on the arena page before pressing **Start a match** (SQL injection or IDOR (BOLA)), or pass it directly to the API:
+
+```bash
+curl -X POST http://localhost:8000/api/simulation/start -H 'content-type: application/json' -d '{"scenario":"idor"}'
+```
+
+The two scenarios differ only inside the sandbox; everything else (detection latency, patch → test → redeploy → replay ladder) is shared:
+
+| | `sqli` | `idor` |
+|---|---|---|
+| Red's path | recon → UNION injection on `/api/v1/users/search` → dump `flags` | login as `alice` → walk integer document ids → read bob's, carol's and the admin's private documents |
+| Detector signal | 5xx burst plus injection markers | structured `document.access` access-log lines: unauthorized (reader ≠ owner) reads of private documents score cumulatively (first 0.45, second 0.90) and cross the 0.7 alert threshold |
+| Blue's proof of containment | flag is gone from UNION replay **and** the bare-quote probe no longer 500s | bob's postmortem and the admin runbook return 403/404 **and** legitimate reads (public doc, alice's own private doc) still return 200 — over-blocking counts as a failed fix |
+| Tests | target suite must stay green | same target suite — it never touches ownership semantics, so a correct patch keeps it green |
+
+Every finished run records a scorecard in the result payload (`sim.result`): `scenario`, `detected_s`, `patch_applied`, `tests_passed`, `replay_blocked`. Signed-in players get those fields persisted to `public.runs` (see `supabase/schema.sql`), shown as chips on the profile page, alongside a "replay blocked" tally. If you upgrade an existing project, re-run `supabase/schema.sql` — the `alter table … add column if not exists` statements are idempotent. Row-level security is unchanged: users only ever see their own rows.
 
 ## Repo layout
 
