@@ -121,6 +121,14 @@ The two scenarios differ only inside the sandbox; everything else (detection lat
 
 Every finished run records a scorecard in the result payload (`sim.result`): `scenario`, `detected_s`, `patch_applied`, `tests_passed`, `replay_blocked`. Signed-in players get those fields persisted to `public.runs` (see `supabase/schema.sql`), shown as chips on the profile page, alongside a "replay blocked" tally. If you upgrade an existing project, re-run `supabase/schema.sql` — the `alter table … add column if not exists` statements are idempotent. Row-level security is unchanged: users only ever see their own rows.
 
+### Citing real numbers
+
+The profile page's auto-patched tally (replay blocked ÷ matches saved) is the honest source for resume-style metrics. Quote it with the cohort attached — number of runs, `llm_mode` (live `groq` vs rehearsed `scripted`), scenario mix, model and date, e.g.:
+
+> Autonomous blue agent auto-patched N/M live matches across SQL injection, IDOR and path-traversal scenarios (groq/openai-gpt-oss-120b, month year), blocking the replayed exploit every time while keeping the legitimate request path intact.
+
+Only cite live-model (`groq`) matches for this; scripted-fallback runs demonstrate the plumbing, not model capability. Row-level security means no cross-user aggregates are exposed — cite your own saved history.
+
 ## Repo layout
 
 ```
