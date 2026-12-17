@@ -339,9 +339,11 @@ export class InkTransition {
           break;
         }
         renderer.upload(snap);
+        document.documentElement.dataset.inkCapture = snap.via;
       }
     } catch (err) {
       console.error('[ink] capture failed', err);
+      document.documentElement.dataset.inkCapture = 'failed';
     } finally {
       this.capturing = false;
     }
