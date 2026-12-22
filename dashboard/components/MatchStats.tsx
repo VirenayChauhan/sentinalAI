@@ -67,7 +67,9 @@ export default function MatchStats({ runs }: { runs: RunRow[] }) {
           <Wrench className="h-4 w-4" />,
           "Model-authored patches",
           llmShare !== null ? `${llmShare}%` : "—",
-          patchTotal ? `${llmPatches} model · ${safetyNetPatches} safety net` : "no patches recorded",
+          patchTotal
+            ? `${llmPatches} model · ${safetyNetPatches} safety net${patchTotal < total ? ` (only ${patchTotal} of ${total} matches logged this)` : ""}`
+            : "no patch telemetry yet",
         )}
         {statCard(
           <Crosshair className="h-4 w-4" />,
