@@ -183,6 +183,7 @@ class Simulation:
             "patch_applied": blue_outcome.patch_applied if blue_outcome else False,
             "tests_passed": blue_outcome.tests_passed if blue_outcome else False,
             "replay_blocked": blue_outcome.replay_blocked if blue_outcome else False,
+            "patch_source": blue_outcome.patch_source if blue_outcome else None,
         }
         self.status = status
         self.bus.publish({"type": "sim.result", **self.result})

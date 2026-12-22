@@ -21,6 +21,7 @@ export type RunRow = {
   detected_s?: number | null;
   tests_passed?: boolean | null;
   replay_blocked?: boolean | null;
+  patch_source?: string | null;
 };
 
 type Filter = "all" | "blue" | "red";
@@ -237,6 +238,11 @@ export default function SavedMatches({
                     {run.replay_blocked ? (
                       <span className="rounded-[3px] border border-emerald-500/30 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-emerald-300">
                         replay blocked{run.detected_s != null ? ` · ${run.detected_s}s` : ""}
+                      </span>
+                    ) : null}
+                    {run.patch_source ? (
+                      <span className="rounded-[3px] border border-line px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-bone-faint">
+                        patch by {run.patch_source === "llm" ? "model" : "safety net"}
                       </span>
                     ) : null}
                     <span className="ml-auto font-mono text-[10px] text-bone-faint">{run.run_id}</span>

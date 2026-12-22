@@ -71,6 +71,7 @@ export function useWarRoom() {
           patch_applied: Boolean(event.patch_applied),
           tests_passed: Boolean(event.tests_passed),
           replay_blocked: Boolean(event.replay_blocked),
+          patch_source: (event.patch_source as string | null | undefined) ?? null,
         },
         status: event.remediated ? "secured" : event.breach ? "compromised" : "timeout",
       }));

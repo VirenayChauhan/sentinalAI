@@ -231,6 +231,7 @@ function ArenaRoom() {
           patch_applied: result.patch_applied,
           tests_passed: result.tests_passed,
           replay_blocked: result.replay_blocked,
+          patch_source: result.patch_source,
         },
         { onConflict: "user_id,run_id" },
       )

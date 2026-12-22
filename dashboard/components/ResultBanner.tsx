@@ -77,6 +77,11 @@ export default function ResultBanner({
             <span>
               Replay <span className={result.replay_blocked ? "text-emerald-300" : "text-rose-300"}>{result.replay_blocked ? "blocked" : "not blocked"}</span>
             </span>
+            {result.patch_source ? (
+              <span>
+                Patch by <span className="text-bone-dim">{result.patch_source === "llm" ? "model" : "safety net"}</span>
+              </span>
+            ) : null}
           </div>
         </div>
 
