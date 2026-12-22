@@ -22,6 +22,7 @@ export type SimResult = {
   patch_applied: boolean;
   tests_passed: boolean;
   replay_blocked: boolean;
+  patch_source: string | null;
 };
 
 export type SimStatus = "idle" | "running" | "secured" | "compromised" | "timeout" | "error";
@@ -33,5 +34,7 @@ export type SimState = {
   llm_mode: string;
   hard_mode: boolean;
   scenario: string;
+  runs_last_24h: number | null;
+  run_limit: number | null;
   result: SimResult | null;
 };

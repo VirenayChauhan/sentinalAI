@@ -191,6 +191,7 @@ class BlueOutcome:
     patch_applied: bool = False
     tests_passed: bool = False
     replay_blocked: bool = False
+    patch_source: str | None = None
 
 
 class BlueAgent:
@@ -214,6 +215,11 @@ class BlueAgent:
         self._last_deploy_notes = ""
         self._deadline: float | None = None
         self._detected_at: float | None = None
+        # Who authored the fix currently applied to app/main.py: "llm" (the model's
+        # replace_text) or "canonical" (the scripted safety-net patch). None until
+        # something is applied. Needed so benchmarks can separate model-written
+        # patches from plumbing.
+        self._edit_by: str | None = None
 
     async def run(self) -> BlueOutcome:
         started = time.perf_counter()
@@ -298,6 +304,7 @@ class BlueAgent:
             patch_applied=self._edit_applied,
             tests_passed=self._tests_passed_since_edit,
             replay_blocked=remediated,
+            patch_source=self._edit_by if self._edit_applied else None,
         )
 
     async def _mitigate(self, incident_query: str | None) -> bool:
@@ -355,6 +362,7 @@ class BlueAgent:
         }[self.scenario]
         if canonical_old in content:
             await self._thought(canonical_thought)
+            self._edit_by = "canonical"
             if not self._apply(path, canonical_old, canonical_new, canonical_summary):
                 return False
             passed, _ = await self._run_tests_and_emit()
@@ -559,6 +567,7 @@ class BlueAgent:
                             "snippet, including indentation."), False
                 if content.count(old) > 1:
                     return "ERROR: 'old' appears multiple times. Include more surrounding context.", False
+                self._edit_by = "llm"
                 self._apply(path, old, new, str(arguments.get("summary") or f"Patch {path}"))
                 if self._source_still_vulnerable():
                     if self.scenario == "idor":

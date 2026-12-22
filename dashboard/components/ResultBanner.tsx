@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, ShieldCheck, Skull } from "lucide-react";
+import ShareLink from "@/components/ShareLink";
 import type { SimResult } from "@/lib/types";
 
 export default function ResultBanner({
@@ -77,15 +78,23 @@ export default function ResultBanner({
             <span>
               Replay <span className={result.replay_blocked ? "text-emerald-300" : "text-rose-300"}>{result.replay_blocked ? "blocked" : "not blocked"}</span>
             </span>
+            {result.patch_source ? (
+              <span>
+                Patch by <span className="text-bone-dim">{result.patch_source === "llm" ? "model" : "safety net"}</span>
+              </span>
+            ) : null}
           </div>
         </div>
 
-        {saved ? (
-          <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-emerald-300">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Saved to profile
-          </span>
-        ) : null}
+        <span className="flex flex-col items-end gap-2">
+          <ShareLink result={result} />
+          {saved ? (
+            <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Saved to profile
+            </span>
+          ) : null}
+        </span>
       </div>
     </div>
   );

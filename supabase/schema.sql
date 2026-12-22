@@ -23,6 +23,7 @@ alter table public.runs add column if not exists detected_s numeric;
 alter table public.runs add column if not exists patch_applied boolean;
 alter table public.runs add column if not exists tests_passed boolean;
 alter table public.runs add column if not exists replay_blocked boolean;
+alter table public.runs add column if not exists patch_source text;
 
 alter table public.runs enable row level security;
 

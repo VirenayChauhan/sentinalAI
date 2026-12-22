@@ -119,7 +119,9 @@ The two scenarios differ only inside the sandbox; everything else (detection lat
 | Blue's proof of containment | flag is gone from UNION replay **and** the bare-quote probe no longer 500s | bob's postmortem and the admin runbook return 403/404 **and** legitimate reads (public doc, alice's own private doc) still return 200 — over-blocking counts as a failed fix | traversal payloads (including `./` variants) no longer return the flag **and** `roadmap.txt` still downloads — over-blocking counts as a failed fix |
 | Tests | target suite must stay green | same target suite — it never touches ownership semantics, so a correct patch keeps it green | same target suite — two report-download tests pin the legitimate path |
 
-Every finished run records a scorecard in the result payload (`sim.result`): `scenario`, `detected_s`, `patch_applied`, `tests_passed`, `replay_blocked`. Signed-in players get those fields persisted to `public.runs` (see `supabase/schema.sql`), shown as chips on the profile page, alongside a "replay blocked" tally. If you upgrade an existing project, re-run `supabase/schema.sql` — the `alter table … add column if not exists` statements are idempotent. Row-level security is unchanged: users only ever see their own rows.
+Every finished run records a scorecard in the result payload (`sim.result`): `scenario`, `detected_s`, `patch_applied`, `tests_passed`, `replay_blocked`, and `patch_source` (`llm` when the model's own `replace_text` fix verified, `canonical` when the scripted safety net wrote it). Signed-in players get those fields persisted to `public.runs` (see `supabase/schema.sql`), shown as chips on the profile page, alongside a "replay blocked" tally. If you upgrade an existing project, re-run `supabase/schema.sql` — the `alter table … add column if not exists` statements are idempotent. Row-level security is unchanged: users only ever see their own rows.
+
+Finished matches also mint a share link (the Share button in the result banner) that opens a public `/share` card with the verdict, timings and patch source, plus a dynamic Open Graph image served from `/api/og` — safe to post without leaking the secret, since only the scorecard travels in the URL. The profile page renders aggregate stats (win rate, median time-to-detect, model-vs-safety-net patch split, per-scenario win rate) from the player's own saved history, and a Print button produces a one-page match record suitable for portfolios. The free 24-hour arena quota is shown in the arena as a small badge fed by `sim.state`.
 
 ### Citing real numbers
 
@@ -138,13 +140,27 @@ orchestrator/    sandbox, agents, detector, event bus, WebSocket server
 dashboard/       Next.js landing page, live arena, login and profile
 supabase/        schema.sql — runs table + row-level security for saved history
 scripts/         smoke_sim.py — headless run for CI and prompt tuning
+                 bench.py — local live-model benchmark (never the hosted arena)
+.github/workflows/ci.yml — target pytest, headless scripted match, tsc + next build
 ```
 
 ## Headless run
 
 ```bash
-SANDBOX_MODE=local LLM_MODE=mock .venv/Scripts/python.exe scripts/smoke_sim.py
+SANDBOX_MODE=local .venv/bin/python scripts/smoke_sim.py            # sqli by default
+SANDBOX_MODE=local .venv/bin/python scripts/smoke_sim.py traversal   # any scenario
 ```
+
+## Benchmarking the live model
+
+For headline numbers, benchmark against the local sandbox with a live model — never against the hosted demo, and never with the scripted fallback mixed in:
+
+```bash
+SANDBOX_MODE=local LLM_MODE=groq GROQ_API_KEY=gsk_... \
+  .venv/bin/python scripts/bench.py --scenario all --n 25 --cooldown 60 --out benchmark.json
+```
+
+`bench.py` drives matches in-process, writes per-run scorecards plus aggregates to `benchmark.json`, and excludes runs in which the model silently fell back to the rehearsed chain (they are counted separately as `degraded_excluded`). It refuses to run without a Groq key. The free tier meters tokens per minute, so keep the cooldown; expect throttling at N=25 and cite whatever clean N you actually reach. Do not point it at the hosted arena.
 
 ## Accounts and profiles
 
@@ -222,3 +238,7 @@ New clients receive the full event history on connect, so refreshing mid-run doe
 - Never expose the target on a public interface.
 - Never point the agents at systems you do not own.
 - Do not reuse target code in anything real.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
