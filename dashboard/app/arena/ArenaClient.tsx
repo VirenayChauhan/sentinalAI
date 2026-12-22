@@ -407,6 +407,12 @@ function ArenaRoom() {
             {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
             {connected ? "Connected" : "Connecting"}
           </span>
+          {state.runs_last_24h !== null && state.run_limit !== null ? (
+            <span className="flex items-center gap-1.5" title="Starts the arena server has accepted in the rolling 24-hour window (shared quota)">
+              <Cpu className="h-3.5 w-3.5" />
+              arena <span className="tabular-nums">{state.runs_last_24h}/{state.run_limit}</span> · 24h
+            </span>
+          ) : null}
           {runsUsed !== null ? (
             <span className="flex items-center gap-1.5" title={`${RUN_LIMIT} matches per player per 24 hours`}>
               <Timer className="h-3.5 w-3.5" />

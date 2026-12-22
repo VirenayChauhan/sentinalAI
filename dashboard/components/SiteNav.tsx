@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { LogOut, Menu, ShieldHalf, X } from "lucide-react";
+import { Github, LogOut, Menu, ShieldHalf, X } from "lucide-react";
 import { useUser } from "@/lib/useUser";
 
 const LINKS = [
@@ -38,6 +38,16 @@ export default function SiteNav() {
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex">
+          <a
+            href="https://github.com/VirenayChauhan/sentinalAI"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim transition hover:text-bone"
+            title="Source code on GitHub"
+          >
+            <Github className="h-4 w-4" />
+            GitHub
+          </a>
           {LINKS.map((link) => {
             const active = link.href === pathname;
             return (
@@ -107,6 +117,15 @@ export default function SiteNav() {
       {open ? (
         <div className="border-t border-line px-4 py-3 md:hidden">
           <div className="flex flex-col gap-1">
+            <a
+              href="https://github.com/VirenayChauhan/sentinalAI"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setOpen(false)}
+              className="rounded-[4px] px-2 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone-dim hover:bg-coal max-sm:py-3"
+            >
+              GitHub
+            </a>
             {LINKS.map((link) => (
               <Link
                 key={link.href}

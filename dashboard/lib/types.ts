@@ -34,5 +34,7 @@ export type SimState = {
   llm_mode: string;
   hard_mode: boolean;
   scenario: string;
+  runs_last_24h: number | null;
+  run_limit: number | null;
   result: SimResult | null;
 };

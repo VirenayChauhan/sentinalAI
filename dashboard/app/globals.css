@@ -295,3 +295,13 @@ html.theme-fade *::after {
     transition: none;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html, body {
+    background: #ffffff !important;
+  }
+}

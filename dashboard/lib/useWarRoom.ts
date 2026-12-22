@@ -24,6 +24,8 @@ export function useWarRoom() {
     llm_mode: "—",
     hard_mode: false,
     scenario: "sqli",
+    runs_last_24h: null,
+    run_limit: null,
     result: null,
   });
   const [events, setEvents] = useState<WarEvent[]>([]);
@@ -46,6 +48,8 @@ export function useWarRoom() {
         llm_mode: event.llm_mode ?? prev.llm_mode,
         hard_mode: (event.hard_mode as boolean | undefined) ?? prev.hard_mode,
         scenario: (event.scenario as string | undefined) ?? prev.scenario,
+        runs_last_24h: (event.runs_last_24h as number | null | undefined) ?? prev.runs_last_24h,
+        run_limit: (event.run_limit as number | null | undefined) ?? prev.run_limit,
         result: (event.result as SimResult | null) ?? prev.result,
       }));
     }

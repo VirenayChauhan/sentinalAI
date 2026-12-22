@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { KeyRound, Mail, ShieldCheck } from "lucide-react";
+import MatchStats from "@/components/MatchStats";
+import PrintButton from "@/components/PrintButton";
 import ProfileIdentity from "@/components/ProfileIdentity";
 import SavedMatches, { type RunRow } from "@/components/SavedMatches";
 import { supabaseConfigured } from "@/lib/supabase/config";
@@ -80,8 +82,15 @@ export default async function ProfilePage() {
   const joined = new Date(user.created_at).toLocaleDateString("en", { month: "long", year: "numeric" });
   const provider = (user.app_metadata?.provider as string | undefined) ?? "google";
 
+  const generated = new Date().toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+  const blueWins = rows.filter((run) => run.winner === "blue").length;
+  const redWins = rows.filter((run) => run.winner === "red").length;
+  const replayBlocked = rows.filter((run) => run.replay_blocked).length;
+  const llmPatched = rows.filter((run) => run.patch_source === "llm").length;
+
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-10">
+    <>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-10 print:hidden">
       <div className="mb-5">
         <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-bone-faint">
           <span className="h-px w-8 bg-brand" />
@@ -89,8 +98,15 @@ export default async function ProfilePage() {
         </p>
         <h1 className="mt-3 font-serif text-3xl leading-tight text-bone">Your profile</h1>
       </div>
+      <div className="mb-5 flex justify-end">
+        <PrintButton />
+      </div>
 
       <ProfileIdentity name={name} email={user.email ?? null} avatar={avatar} joined={joined} canEdit />
+
+      <div className="mt-6">
+        <MatchStats runs={rows} />
+      </div>
 
       <div className="mt-6">
         <SavedMatches initialRuns={rows} userId={user.id} loadError={Boolean(error)} />
@@ -124,5 +140,64 @@ export default async function ProfilePage() {
         </p>
       </section>
     </main>
+
+    {/* Print-only one-page match record */}
+    <section className="hidden bg-white px-10 py-8 font-sans text-neutral-900 print:block">
+      <div className="flex items-baseline justify-between border-b border-neutral-300 pb-3">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-neutral-500">SentinelArena · match record</p>
+          <h1 className="mt-1 text-2xl font-semibold">{name} — adversarial cyber range</h1>
+        </div>
+        <p className="text-xs text-neutral-500">Generated {generated}</p>
+      </div>
+
+      <div className="mt-4 grid grid-cols-4 gap-4 text-center">
+        {[
+          { label: "Matches", value: String(rows.length) },
+          { label: "Defender wins", value: String(blueWins) },
+          { label: "Replay blocked", value: String(replayBlocked) },
+          { label: "Model-authored patches", value: String(llmPatched) },
+        ].map((item) => (
+          <div key={item.label} className="rounded border border-neutral-200 p-3">
+            <p className="text-2xl font-semibold">{item.value}</p>
+            <p className="mt-1 text-[10px] uppercase tracking-wide text-neutral-500">{item.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="mt-6 text-sm font-semibold uppercase tracking-wide text-neutral-600">Recent matches</h2>
+      <table className="mt-2 w-full border-collapse text-[11px]">
+        <thead>
+          <tr className="border-b border-neutral-300 text-left text-neutral-500">
+            <th className="py-1 pr-2">Date</th>
+            <th className="py-1 pr-2">Scenario</th>
+            <th className="py-1 pr-2">Verdict</th>
+            <th className="py-1 pr-2">Mode</th>
+            <th className="py-1 pr-2">Detect</th>
+            <th className="py-1">Replay</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 18).map((run) => (
+            <tr key={run.id} className="border-b border-neutral-200">
+              <td className="py-1 pr-2">{new Date(run.created_at).toLocaleDateString("en", { dateStyle: "short" })}</td>
+              <td className="py-1 pr-2">{run.scenario ?? "sqli"}</td>
+              <td className="py-1 pr-2">{run.winner === "blue" ? "defender" : run.winner === "red" ? "attacker" : "draw"}</td>
+              <td className="py-1 pr-2">{run.llm_mode === "groq" ? "live" : "scripted"}</td>
+              <td className="py-1 pr-2">{run.detected_s != null ? `${run.detected_s}s` : "—"}</td>
+              <td className="py-1">{run.replay_blocked ? "blocked" : "open"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <p className="mt-6 text-[10px] leading-relaxed text-neutral-500">
+        SentinelArena is an isolated cyber range: a deliberately vulnerable mock API, an autonomous attacker and
+        an autonomous defender. Full source and live demo: github.com/VirenayChauhan/sentinalAI ·
+        sentinal-ai-delta.vercel.app. The recovered secret is never persisted; rows above are the player&apos;s own
+        saved matches only.
+      </p>
+    </section>
+    </>
   );
 }
